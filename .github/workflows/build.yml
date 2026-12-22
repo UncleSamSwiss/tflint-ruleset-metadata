@@ -20,8 +20,9 @@ jobs:
     - name: Set up Go
       uses: actions/setup-go@v7.1.0
       with:
-        # Pinned to the tflint-plugin-sdk's Go version: newer Go breaks the SDK's gRPC dependency (see #1).
-        go-version: '1.25.x'
+        # The toolchain directive in go.mod pins Go (1.25.x, the tflint-plugin-sdk's version:
+        # newer Go breaks the SDK's gRPC dependency, see #1). release.yml reads the same file.
+        go-version-file: go.mod
     - name: Check formatting
       if: runner.os == 'Linux'
       run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
@@ -31,3 +32,52 @@ jobs:
       run: make test
     - name: Run build
       run: make build
+
+  schemas:
+    # The generated lists of Supported Types must match the provider versions pinned in schemas/gen/main.go.
+    name: generated schemas
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+    - name: Set up Go
+      uses: actions/setup-go@v7.1.0
+      with:
+        go-version-file: go.mod
+    - name: Set up Terraform
+      uses: hashicorp/setup-terraform@v4.0.1
+      with:
+        terraform_version: '1.17.3'
+        # The wrapper would mix its own output into `terraform providers schema -json`.
+        terraform_wrapper: false
+    - name: Regenerate
+      run: go generate ./schemas
+    - name: Check the committed lists are up to date
+      run: |
+        if [ -n "$(git status --porcelain -- schemas)" ]; then
+          git status --short -- schemas
+          git diff -- schemas
+          echo "::error::Generated schemas are out of date: run 'go generate ./schemas' and commit the result."
+          exit 1
+        fi
+
+  release-snapshot:
+    # Builds the release archives without publishing, so a broken GoReleaser config
+    # shows up on the PR instead of on the next tag.
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+      with:
+        fetch-depth: 0
+    - name: Set up Go
+      uses: actions/setup-go@v7.1.0
+      with:
+        go-version-file: go.mod
+    - name: Run GoReleaser (snapshot)
+      uses: goreleaser/goreleaser-action@v7.3.0
+      with:
+        version: '~> v2'
+        args: release --snapshot --clean
+    - name: Check release layout
+      run: scripts/check-dist.sh

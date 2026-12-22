@@ -11,8 +11,13 @@ plugin "metadata" {
   enabled = true
   source  = "github.com/UncleSamSwiss/tflint-ruleset-metadata"
   version = "0.1.0"
+
+  # Recommended: fail `tflint --init` unless the release's GitHub artifact attestation verifies.
+  signature = "attestation"
 }
 ```
+
+Then run `tflint --init`. Releases are signed with [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds), so no `signing_key` is needed ([ADR-0004](docs/adr/0004-release-signing-with-artifact-attestations.md)). You can also check a download yourself with `gh attestation verify <file> --repo UncleSamSwiss/tflint-ruleset-metadata`.
 
 ## Rules
 
@@ -56,6 +61,14 @@ Go is pinned to 1.25 (newer Go breaks the SDK's gRPC dependency).
 ```sh
 make test     # unit tests
 make install  # build and copy into ~/.tflint.d/plugins
+```
+
+### Releasing
+
+Push a tag `vX.Y.Z` (or `vX.Y.Z-rc.N` for a pre-release). The `release` workflow builds static binaries with GoReleaser, using the Go version from `go.mod` like CI, attests `checksums.txt` and the zips, and then publishes the release. To check the release layout locally:
+
+```sh
+goreleaser release --snapshot --clean && scripts/check-dist.sh
 ```
 
 `testdata/e2e/azurerm` is a fixture for running a local build with the real `tflint` binary (`TFLINT_PLUGIN_DIR=<dir with the binary> tflint --init && tflint`).
