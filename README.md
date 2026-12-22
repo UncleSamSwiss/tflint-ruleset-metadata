@@ -12,6 +12,9 @@ plugin "metadata" {
   source  = "github.com/UncleSamSwiss/tflint-ruleset-metadata"
   version = "0.1.0"
 
+  # Recommended: fail `tflint --init` unless the release's GitHub artifact attestation verifies.
+  signature = "attestation"
+
   # Optional. {{ module_dir }} is measured from <Repo Root>/<base_dir>, or from
   # base_dir itself if it is absolute. Default: the Repo Root (nearest .git).
   base_dir = "terraform"
@@ -23,7 +26,9 @@ plugin "metadata" {
 }
 ```
 
-Both options can be overridden per rule. tflint looks for `.tflint.hcl` in each module directory, so with `--recursive` pass the shared config explicitly: `tflint --recursive --config="$PWD/.tflint.hcl"`.
+`base_dir` and `outside_base_dir` can be overridden per rule. tflint looks for `.tflint.hcl` in each module directory, so with `--recursive` pass the shared config explicitly: `tflint --recursive --config="$PWD/.tflint.hcl"`.
+
+Then run `tflint --init`. Releases are signed with [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds), so no `signing_key` is needed ([ADR-0004](docs/adr/0004-release-signing-with-artifact-attestations.md)). You can also check a download yourself with `gh attestation verify <file> --repo UncleSamSwiss/tflint-ruleset-metadata`.
 
 ## Rules
 
@@ -53,6 +58,14 @@ Go is pinned to 1.25 (newer Go breaks the SDK's gRPC dependency).
 make test     # unit tests, plus end-to-end tests if tflint is on PATH
 make e2e      # end-to-end tests only (e2e/, harness in internal/e2etest); requires tflint
 make install  # build and copy into ~/.tflint.d/plugins
+```
+
+### Releasing
+
+Push a tag `vX.Y.Z` (or `vX.Y.Z-rc.N` for a pre-release). The `release` workflow builds static binaries with GoReleaser, using the Go version from `go.mod` like CI, attests `checksums.txt` and the zips, and then publishes the release. To check the release layout locally:
+
+```sh
+goreleaser release --snapshot --clean && scripts/check-dist.sh
 ```
 
 `testdata/e2e/azurerm` is a fixture for running a local build with the real `tflint` binary (`TFLINT_PLUGIN_DIR=<dir with the binary> tflint --init && tflint`).

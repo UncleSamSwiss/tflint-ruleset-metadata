@@ -307,6 +307,26 @@ rule "metadata_azurerm_tags" {
 }`,
 			wantErr: `metadata_azurerm_tags: "severity": must be "error", "warning" or "notice", got "fatal"`,
 		},
+		{
+			name: "exclude naming a type without tags",
+			config: `
+rule "metadata_azurerm_tags" {
+  enabled  = true
+  required = { project = "MyProject" }
+  exclude  = ["azurerm_resource_group", "azurerm_role_assignment"]
+}`,
+			wantErr: `metadata_azurerm_tags: "exclude": "azurerm_role_assignment" is not a Supported Type of this rule`,
+		},
+		{
+			name: "exclude with a typo",
+			config: `
+rule "metadata_azurerm_tags" {
+  enabled  = true
+  required = { project = "MyProject" }
+  exclude  = ["azurerm_resource_grup"]
+}`,
+			wantErr: `metadata_azurerm_tags: "exclude": "azurerm_resource_grup" is not a Supported Type of this rule`,
+		},
 	}
 
 	for _, tc := range cases {
@@ -323,6 +343,28 @@ rule "metadata_azurerm_tags" {
 			}
 		})
 	}
+}
+
+func TestTagsExclude(t *testing.T) {
+	got, err := rt.Run(t, azurerm.NewTagsRule(), map[string]string{
+		".tflint.hcl": `
+rule "metadata_azurerm_tags" {
+  enabled  = true
+  required = { project = "MyProject" }
+  exclude  = ["azurerm_storage_account"]
+}`,
+		"main.tf": `
+resource "azurerm_storage_account" "excluded" {
+}
+resource "azurerm_resource_group" "checked" {
+}`,
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+	rt.AssertIssues(t, []rt.Issue{
+		violation(`missing tags: required tag "project" = "MyProject"`, 4, 1, 44),
+	}, got)
 }
 
 func TestTagsRuleIsOffByDefault(t *testing.T) {

@@ -25,10 +25,11 @@ const (
 )
 
 // ruleConfig is the HCL shape of a `rule "metadata_..." { ... }` block.
-// New per-rule options (unresolved, exclude) are added here and validated in parseConfig.
+// New per-rule options (unresolved) are added here and validated in parseConfig.
 type ruleConfig struct {
 	Required       map[string]string `hclext:"required,optional"`
 	Severity       string            `hclext:"severity,optional"`
+	Exclude        []string          `hclext:"exclude,optional"`
 	BaseDir        string            `hclext:"base_dir,optional"`
 	OutsideBaseDir string            `hclext:"outside_base_dir,optional"`
 }
@@ -55,6 +56,9 @@ type Settings struct {
 	Required []Entry
 	// Severity is used for Violations.
 	Severity tflint.Severity
+	// Exclude lists the Excluded Types, as configured. The rule validates them against
+	// its Supported Types.
+	Exclude []string
 	// BaseDir is relative to the Repo Root, or absolute. Empty means the Repo Root.
 	BaseDir        string
 	OutsideBaseDir OutsideBaseDir
@@ -139,6 +143,7 @@ func parseConfig(raw ruleConfig, plugin PluginSettings) (*Settings, error) {
 		return nil, fmt.Errorf(`"severity": %w`, err)
 	}
 	s.Severity = sev
+	s.Exclude = raw.Exclude
 
 	if raw.BaseDir != "" {
 		s.BaseDir = raw.BaseDir
