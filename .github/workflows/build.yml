@@ -20,8 +20,9 @@ jobs:
     - name: Set up Go
       uses: actions/setup-go@v7.1.0
       with:
-        # Pinned to the tflint-plugin-sdk's Go version: newer Go breaks the SDK's gRPC dependency (see #1).
-        go-version: '1.25.x'
+        # The toolchain directive in go.mod pins Go (1.25.x, the tflint-plugin-sdk's version:
+        # newer Go breaks the SDK's gRPC dependency, see #1). release.yml reads the same file.
+        go-version-file: go.mod
     - name: Check formatting
       if: runner.os == 'Linux'
       run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
@@ -31,3 +32,24 @@ jobs:
       run: make test
     - name: Run build
       run: make build
+
+  release-snapshot:
+    # Builds the release archives without publishing, so a broken GoReleaser config
+    # shows up on the PR instead of on the next tag.
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+      with:
+        fetch-depth: 0
+    - name: Set up Go
+      uses: actions/setup-go@v7.1.0
+      with:
+        go-version-file: go.mod
+    - name: Run GoReleaser (snapshot)
+      uses: goreleaser/goreleaser-action@v7.3.0
+      with:
+        version: '~> v2'
+        args: release --snapshot --clean
+    - name: Check release layout
+      run: scripts/check-dist.sh
