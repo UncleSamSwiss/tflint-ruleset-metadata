@@ -31,3 +31,31 @@ jobs:
       run: make test
     - name: Run build
       run: make build
+
+  schemas:
+    # The generated lists of Supported Types must match the provider versions pinned in schemas/gen/main.go.
+    name: generated schemas
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+    - name: Set up Go
+      uses: actions/setup-go@v7.1.0
+      with:
+        go-version: '1.25.x'
+    - name: Set up Terraform
+      uses: hashicorp/setup-terraform@v4.0.1
+      with:
+        terraform_version: '1.17.3'
+        # The wrapper would mix its own output into `terraform providers schema -json`.
+        terraform_wrapper: false
+    - name: Regenerate
+      run: go generate ./schemas
+    - name: Check the committed lists are up to date
+      run: |
+        if [ -n "$(git status --porcelain -- schemas)" ]; then
+          git status --short -- schemas
+          git diff -- schemas
+          echo "::error::Generated schemas are out of date: run 'go generate ./schemas' and commit the result."
+          exit 1
+        fi

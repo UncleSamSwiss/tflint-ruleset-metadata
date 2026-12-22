@@ -1,0 +1,60 @@
+{
+  "format_version": "1.0",
+  "provider_schemas": {
+    "registry.terraform.io/hashicorp/azurerm": {
+      "provider": {"version": 0, "block": {"attributes": {"features": {"type": "string", "optional": true}}}},
+      "resource_schemas": {
+        "azurerm_resource_group": {
+          "version": 0,
+          "block": {
+            "attributes": {
+              "name": {"type": "string", "required": true},
+              "tags": {"type": ["map", "string"], "optional": true}
+            }
+          }
+        },
+        "azurerm_role_assignment": {
+          "version": 0,
+          "block": {"attributes": {"scope": {"type": "string", "required": true}}}
+        },
+        "azurerm_kubernetes_cluster": {
+          "version": 0,
+          "block": {
+            "attributes": {"tags": {"type": ["map", "string"], "optional": true}},
+            "block_types": {
+              "default_node_pool": {
+                "nesting_mode": "list",
+                "block": {"attributes": {"tags": {"type": ["map", "string"], "optional": true}}}
+              }
+            }
+          }
+        },
+        "azurerm_nested_only": {
+          "version": 0,
+          "block": {
+            "block_types": {
+              "settings": {
+                "nesting_mode": "list",
+                "block": {"attributes": {"tags": {"type": ["map", "string"], "optional": true}}}
+              }
+            }
+          }
+        }
+      },
+      "data_source_schemas": {
+        "azurerm_data_with_tags": {
+          "version": 0,
+          "block": {"attributes": {"tags": {"type": ["map", "string"], "computed": true}}}
+        }
+      }
+    },
+    "registry.terraform.io/hashicorp/other": {
+      "resource_schemas": {
+        "other_thing": {
+          "version": 0,
+          "block": {"attributes": {"tags": {"type": ["map", "string"], "optional": true}}}
+        }
+      }
+    }
+  }
+}
