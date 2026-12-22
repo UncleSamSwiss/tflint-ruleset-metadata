@@ -27,7 +27,15 @@ jobs:
       run: test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
     - name: Vet
       run: go vet ./...
+    - name: Set up TFLint
+      # For the end-to-end tests (e2e/), which run the real tflint binary.
+      uses: terraform-linters/setup-tflint@v4
+      with:
+        tflint_version: v0.66.0
     - name: Run tests
       run: make test
+      env:
+        # Fail instead of skipping the end-to-end tests if tflint is missing.
+        TFLINT_E2E: '1'
     - name: Run build
       run: make build

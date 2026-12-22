@@ -11,8 +11,19 @@ plugin "metadata" {
   enabled = true
   source  = "github.com/UncleSamSwiss/tflint-ruleset-metadata"
   version = "0.1.0"
+
+  # Optional. {{ module_dir }} is measured from <Repo Root>/<base_dir>, or from
+  # base_dir itself if it is absolute. Default: the Repo Root (nearest .git).
+  base_dir = "terraform"
+
+  # Optional. Modules outside base_dir: "skip" (default) checks everything but the
+  # values that use {{ module_dir }} (their keys must still be present); "error"
+  # reports one issue per resource with such an entry.
+  outside_base_dir = "skip"
 }
 ```
+
+Both options can be overridden per rule. tflint looks for `.tflint.hcl` in each module directory, so with `--recursive` pass the shared config explicitly: `tflint --recursive --config="$PWD/.tflint.hcl"`.
 
 ## Rules
 
@@ -23,10 +34,12 @@ All rules are off by default.
 ```hcl
 rule "metadata_azurerm_tags" {
   enabled  = true
-  required = { project = "MyProject", owner = "*" }
+  required = { project = "MyProject", owner = "*", "terraform-dir" = "{{ module_dir }}" }
   severity = "error" # error (default) | warning | notice
 }
 ```
+
+`{{ module_dir }}` is replaced with the Module Directory: the linted module's path relative to the Base Directory, with forward slashes, and `.` for the Base Directory itself. It is the same for a plain run, `--chdir`, `--recursive` and `--chdir --recursive`.
 
 One issue is reported per Required Entry that isn't satisfied: at the resource when `tags` is missing, at `tags` when a key is missing, and at the value when it differs. Keys and values are compared case-sensitively ([ADR-0003](docs/adr/0003-case-sensitive-azure-tag-keys.md)). `*` as the whole expected value accepts any value, including an empty one.
 
@@ -37,7 +50,8 @@ One issue is reported per Required Entry that isn't satisfied: at the resource w
 Go is pinned to 1.25 (newer Go breaks the SDK's gRPC dependency).
 
 ```sh
-make test     # unit tests
+make test     # unit tests, plus end-to-end tests if tflint is on PATH
+make e2e      # end-to-end tests only (e2e/, harness in internal/e2etest); requires tflint
 make install  # build and copy into ~/.tflint.d/plugins
 ```
 
