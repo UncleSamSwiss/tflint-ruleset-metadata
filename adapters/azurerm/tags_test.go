@@ -298,15 +298,6 @@ rule "metadata_azurerm_tags" {
 			wantErr: `metadata_azurerm_tags: required entry "dir": unknown placeholder {{ nope }}`,
 		},
 		{
-			name: "module_dir is not supported yet",
-			config: `
-rule "metadata_azurerm_tags" {
-  enabled  = true
-  required = { dir = "{{module_dir}}" }
-}`,
-			wantErr: `metadata_azurerm_tags: required entry "dir": placeholder {{ module_dir }} is not supported yet`,
-		},
-		{
 			name: "invalid severity",
 			config: `
 rule "metadata_azurerm_tags" {

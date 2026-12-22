@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"github.com/hashicorp/hcl/v2"
+	"github.com/hashicorp/hcl/v2/hclparse"
+	"github.com/terraform-linters/tflint-plugin-sdk/hclext"
 	"github.com/terraform-linters/tflint-plugin-sdk/helper"
 	"github.com/terraform-linters/tflint-plugin-sdk/tflint"
 )
@@ -55,6 +57,29 @@ func Run(t *testing.T, rule tflint.Rule, files map[string]string) ([]Issue, erro
 		})
 	}
 	return got, err
+}
+
+// ApplyPluginConfig applies body, the contents of a `plugin "metadata" { ... }` block
+// (only the plugin's own options), to rs, as tflint does before running the rules.
+func ApplyPluginConfig(t *testing.T, rs tflint.RuleSet, body string) {
+	t.Helper()
+	if err := TryApplyPluginConfig(t, rs, body); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// TryApplyPluginConfig is ApplyPluginConfig, but returns the error of ApplyConfig.
+func TryApplyPluginConfig(t *testing.T, rs tflint.RuleSet, body string) error {
+	t.Helper()
+	file, diags := hclparse.NewParser().ParseHCL([]byte(body), ".tflint.hcl")
+	if diags.HasErrors() {
+		t.Fatal(diags)
+	}
+	content, diags := hclext.Content(file.Body, rs.ConfigSchema())
+	if diags.HasErrors() {
+		t.Fatal(diags)
+	}
+	return rs.ApplyConfig(content)
 }
 
 // AssertIssues fails the test unless got and want contain the same issues, in any order.

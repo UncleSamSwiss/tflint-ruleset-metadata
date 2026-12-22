@@ -14,8 +14,19 @@ plugin "metadata" {
 
   # Recommended: fail `tflint --init` unless the release's GitHub artifact attestation verifies.
   signature = "attestation"
+
+  # Optional. {{ module_dir }} is measured from <Repo Root>/<base_dir>, or from
+  # base_dir itself if it is absolute. Default: the Repo Root (nearest .git).
+  base_dir = "terraform"
+
+  # Optional. Modules outside base_dir: "skip" (default) checks everything but the
+  # values that use {{ module_dir }} (their keys must still be present); "error"
+  # reports one issue per resource with such an entry.
+  outside_base_dir = "skip"
 }
 ```
+
+`base_dir` and `outside_base_dir` can be overridden per rule. tflint looks for `.tflint.hcl` in each module directory, so with `--recursive` pass the shared config explicitly: `tflint --recursive --config="$PWD/.tflint.hcl"`.
 
 Then run `tflint --init`. Releases are signed with [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds), so no `signing_key` is needed ([ADR-0004](docs/adr/0004-release-signing-with-artifact-attestations.md)). You can also check a download yourself with `gh attestation verify <file> --repo UncleSamSwiss/tflint-ruleset-metadata`.
 
@@ -28,11 +39,13 @@ All rules are off by default.
 ```hcl
 rule "metadata_azurerm_tags" {
   enabled  = true
-  required = { project = "MyProject", owner = "*" }
+  required = { project = "MyProject", owner = "*", "terraform-dir" = "{{ module_dir }}" }
   severity   = "error"   # error (default) | warning | notice, for Violations
   unresolved = "warning" # warning (default) | ignore | error, for Unresolved entries
 }
 ```
+
+`{{ module_dir }}` is replaced with the Module Directory: the linted module's path relative to the Base Directory, with forward slashes, and `.` for the Base Directory itself. It is the same for a plain run, `--chdir`, `--recursive` and `--chdir --recursive`.
 
 One issue is reported per Required Entry that isn't satisfied: at the resource when `tags` is missing, at `tags` when a key is missing, and at the value when it differs. Keys and values are compared case-sensitively ([ADR-0003](docs/adr/0003-case-sensitive-azure-tag-keys.md)). `*` as the whole expected value accepts any value, including an empty one.
 
@@ -59,7 +72,8 @@ Unresolved entries are reported as separate issues at the `unresolved` severity,
 Go is pinned to 1.25 (newer Go breaks the SDK's gRPC dependency).
 
 ```sh
-make test     # unit tests
+make test     # unit tests, plus end-to-end tests if tflint is on PATH
+make e2e      # end-to-end tests only (e2e/, harness in internal/e2etest); requires tflint
 make install  # build and copy into ~/.tflint.d/plugins
 ```
 
