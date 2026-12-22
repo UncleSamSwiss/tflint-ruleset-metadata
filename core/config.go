@@ -25,10 +25,11 @@ const (
 )
 
 // ruleConfig is the HCL shape of a `rule "metadata_..." { ... }` block.
-// New per-rule options (unresolved) are added here and validated in parseConfig.
+// New per-rule options are added here and validated in parseConfig.
 type ruleConfig struct {
 	Required       map[string]string `hclext:"required,optional"`
 	Severity       string            `hclext:"severity,optional"`
+	Unresolved     string            `hclext:"unresolved,optional"`
 	Exclude        []string          `hclext:"exclude,optional"`
 	BaseDir        string            `hclext:"base_dir,optional"`
 	OutsideBaseDir string            `hclext:"outside_base_dir,optional"`
@@ -56,6 +57,9 @@ type Settings struct {
 	Required []Entry
 	// Severity is used for Violations.
 	Severity tflint.Severity
+	// Unresolved is the severity of Unresolved entries, unless IgnoreUnresolved (ADR-0001).
+	Unresolved       tflint.Severity
+	IgnoreUnresolved bool
 	// Exclude lists the Excluded Types, as configured. The rule validates them against
 	// its Supported Types.
 	Exclude []string
@@ -144,6 +148,17 @@ func parseConfig(raw ruleConfig, plugin PluginSettings) (*Settings, error) {
 	}
 	s.Severity = sev
 	s.Exclude = raw.Exclude
+
+	switch raw.Unresolved {
+	case "", "warning":
+		s.Unresolved = tflint.WARNING
+	case "error":
+		s.Unresolved = tflint.ERROR
+	case "ignore":
+		s.IgnoreUnresolved = true
+	default:
+		return nil, fmt.Errorf(`"unresolved": must be "warning", "ignore" or "error", got %q`, raw.Unresolved)
+	}
 
 	if raw.BaseDir != "" {
 		s.BaseDir = raw.BaseDir

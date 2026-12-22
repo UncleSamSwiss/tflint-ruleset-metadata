@@ -40,18 +40,22 @@ type Metadata struct {
 	// Missing is true when the resource has no metadata attribute/block at all.
 	// Every Required Entry is then a Violation, reported at the resource.
 	Missing bool
-	// Known is false when the metadata could not be evaluated without a plan.
-	// TODO(#5): literal fallback and Unresolved entries. Until then, unknown metadata is skipped.
-	Known bool
+	// Incomplete is true when parts of the metadata that can't be determined without
+	// a plan could supply keys that aren't in Entries. A Required Entry whose key is
+	// absent is then Unresolved instead of a Violation (ADR-0002).
+	Incomplete bool
 	// Range is where missing keys are reported, normally the metadata attribute.
 	Range hcl.Range
-	// Entries holds the metadata entries that could be read, by key.
+	// Entries holds the metadata entries whose keys could be read, by key.
 	Entries map[string]Value
 }
 
 // Value is one metadata entry.
 type Value struct {
 	Value string
+	// Unknown is true when the key is present but its value can't be determined
+	// without a plan. Value is then empty.
+	Unknown bool
 	// Range is where a wrong value is reported.
 	Range hcl.Range
 }

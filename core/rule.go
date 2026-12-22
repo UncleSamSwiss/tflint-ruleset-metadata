@@ -84,14 +84,17 @@ func (r *Rule) Check(runner tflint.Runner) error {
 		if err != nil {
 			return err
 		}
-		if !md.Missing && !md.Known {
-			continue // TODO(#5): Unresolved entries
-		}
 		for _, f := range Match(r.adapter.Kind(), required, md, resource.DefRange) {
-			if f.Outcome != Violation {
+			var sev tflint.Severity
+			switch {
+			case f.Outcome == Violation:
+				sev = settings.Severity
+			case f.Outcome == Unresolved && !settings.IgnoreUnresolved:
+				sev = settings.Unresolved
+			default:
 				continue
 			}
-			if err := runner.EmitIssue(r.withSeverity(settings.Severity), f.Message, f.Range); err != nil {
+			if err := runner.EmitIssue(r.withSeverity(sev), f.Message, f.Range); err != nil {
 				return err
 			}
 		}

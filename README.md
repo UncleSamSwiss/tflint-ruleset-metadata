@@ -40,7 +40,8 @@ All rules are off by default.
 rule "metadata_azurerm_tags" {
   enabled  = true
   required = { project = "MyProject", owner = "*", "terraform-dir" = "{{ module_dir }}" }
-  severity = "error" # error (default) | warning | notice
+  severity   = "error"   # error (default) | warning | notice, for Violations
+  unresolved = "warning" # warning (default) | ignore | error, for Unresolved entries
 }
 ```
 
@@ -48,7 +49,23 @@ rule "metadata_azurerm_tags" {
 
 One issue is reported per Required Entry that isn't satisfied: at the resource when `tags` is missing, at `tags` when a key is missing, and at the value when it differs. Keys and values are compared case-sensitively ([ADR-0003](docs/adr/0003-case-sensitive-azure-tag-keys.md)). `*` as the whole expected value accepts any value, including an empty one.
 
-`severity` is implemented by the plugin itself, because TFLint can't change a rule's severity in config ([ADR-0001](docs/adr/0001-plugin-provided-rule-severity.md)).
+`severity` and `unresolved` are implemented by the plugin itself, because TFLint can't change a rule's severity in config ([ADR-0001](docs/adr/0001-plugin-provided-rule-severity.md)).
+
+## Unknown values
+
+TFLint can't know every value without a plan: a variable without a default, a resource attribute, and so on. One unknown element makes TFLint treat the whole map as unknown, so the plugin falls back to reading the expression itself: a literal `{ ... }` map has each value evaluated on its own, `local.NAME` is followed to the local's expression, and `merge(a, b, ...)` combines its arguments in order (later ones win).
+
+Each Required Entry is then judged on its own ([ADR-0002](docs/adr/0002-per-entry-unresolved-semantics.md)):
+
+| Situation | Result |
+|---|---|
+| key present with the expected value | pass |
+| key present, value unknown | Unresolved |
+| key absent, but an unknown part (e.g. `var.extra` in `merge(local.common, var.extra)`) could supply it | Unresolved |
+| key absent, metadata fully known | Violation |
+| known correct value, followed by an unknown `merge` argument | pass |
+
+Unresolved entries are reported as separate issues at the `unresolved` severity, never as Violations.
 
 ## Development
 
