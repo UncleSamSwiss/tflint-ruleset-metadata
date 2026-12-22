@@ -51,6 +51,25 @@ One issue is reported per Required Entry that isn't satisfied: at the resource w
 
 `severity` and `unresolved` are implemented by the plugin itself, because TFLint can't change a rule's severity in config ([ADR-0001](docs/adr/0001-plugin-provided-rule-severity.md)).
 
+### metadata_kubectl_annotations and metadata_kubectl_labels
+
+```hcl
+rule "metadata_kubectl_annotations" {
+  enabled  = true
+  required = { "example.com/project" = "MyProject", "example.com/dir" = "{{ module_dir }}" }
+}
+
+rule "metadata_kubectl_labels" {
+  enabled  = true
+  required = { team = "platform" }
+}
+```
+
+They check `metadata.annotations` / `metadata.labels` in the `yaml_body` of `kubectl_manifest`, which both `alekc/kubectl` and `gavinbunney/kubectl` provide. They take the same options as `metadata_azurerm_tags`. `yaml_body` can be a YAML string or heredoc, or `yamlencode({ ... })`, which is read like any other metadata map (see below), so wrong values are reported at the value.
+
+- Two or more non-empty YAML documents in one `yaml_body` are a Violation, reported once by each enabled kubectl rule. Empty documents, such as from a leading or trailing `---`, are ignored.
+- A known `yaml_body` that isn't valid YAML makes every Required Entry Unresolved, with the parse error in the message.
+
 ## Unknown values
 
 TFLint can't know every value without a plan: a variable without a default, a resource attribute, and so on. One unknown element makes TFLint treat the whole map as unknown, so the plugin falls back to reading the expression itself: a literal `{ ... }` map has each value evaluated on its own, `local.NAME` is followed to the local's expression, and `merge(a, b, ...)` combines its arguments in order (later ones win).

@@ -6,6 +6,7 @@ import (
 	"github.com/terraform-linters/tflint-plugin-sdk/plugin"
 
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/adapters/azurerm"
+	"github.com/UncleSamSwiss/tflint-ruleset-metadata/adapters/kubectl"
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/core"
 )
 
@@ -17,6 +18,8 @@ func main() {
 		RuleSet: core.NewRuleSet(version,
 			// One line per rule; new adapters are registered here.
 			azurerm.NewTagsRule(),
+			kubectl.NewAnnotationsRule(),
+			kubectl.NewLabelsRule(),
 		),
 	})
 }

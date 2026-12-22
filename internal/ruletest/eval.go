@@ -4,6 +4,7 @@ import (
 	"github.com/hashicorp/hcl/v2"
 	"github.com/terraform-linters/tflint-plugin-sdk/helper"
 	"github.com/terraform-linters/tflint-plugin-sdk/tflint"
+	yaml "github.com/zclconf/go-cty-yaml"
 	"github.com/zclconf/go-cty/cty"
 	"github.com/zclconf/go-cty/cty/convert"
 	"github.com/zclconf/go-cty/cty/function"
@@ -14,7 +15,8 @@ import (
 // Functions are the Terraform functions available to expressions in rule tests.
 // Add more here when a test needs them.
 var Functions = map[string]function.Function{
-	"merge": stdlib.MergeFunc,
+	"merge":      stdlib.MergeFunc,
+	"yamlencode": yaml.YAMLEncodeFunc,
 }
 
 // runner wraps helper.Runner so that evaluation behaves like TFLint's:
