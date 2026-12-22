@@ -316,6 +316,16 @@ rule "metadata_azurerm_tags" {
 }`,
 			wantErr: `metadata_azurerm_tags: "severity": must be "error", "warning" or "notice", got "fatal"`,
 		},
+		{
+			name: "invalid unresolved",
+			config: `
+rule "metadata_azurerm_tags" {
+  enabled    = true
+  required   = { project = "MyProject" }
+  unresolved = "notice"
+}`,
+			wantErr: `metadata_azurerm_tags: "unresolved": must be "warning", "ignore" or "error", got "notice"`,
+		},
 	}
 
 	for _, tc := range cases {

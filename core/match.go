@@ -12,7 +12,7 @@ type Outcome int
 const (
 	Pass Outcome = iota
 	Violation
-	// Unresolved is reserved for #5 (literal fallback and Unresolved entries).
+	// Unresolved: the entry can be neither confirmed nor rejected without a plan (ADR-0002).
 	Unresolved
 )
 
@@ -41,9 +41,18 @@ func matchEntry(kind Kind, e Entry, md Metadata, resourceRange hcl.Range) Findin
 	}
 	v, ok := md.Entries[e.Key]
 	if !ok {
+		if md.Incomplete {
+			return Finding{e, Unresolved, fmt.Sprintf("unresolved required %s: %s are not fully known without a plan", describe(kind, e), kind.Container), md.Range}
+		}
 		return Finding{e, Violation, fmt.Sprintf("missing required %s", describe(kind, e)), md.Range}
 	}
-	if e.IsWildcard() || v.Value == e.Expected {
+	if e.IsWildcard() {
+		return Finding{Entry: e, Outcome: Pass}
+	}
+	if v.Unknown {
+		return Finding{e, Unresolved, fmt.Sprintf("unresolved required %s: its value is not known without a plan", describe(kind, e)), v.Range}
+	}
+	if v.Value == e.Expected {
 		return Finding{Entry: e, Outcome: Pass}
 	}
 	return Finding{e, Violation, fmt.Sprintf("%s %q is %q, expected %q", kind.Singular, e.Key, v.Value, e.Expected), v.Range}
