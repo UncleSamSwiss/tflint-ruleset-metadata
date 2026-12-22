@@ -14,7 +14,8 @@ import (
 // Functions are the Terraform functions available to expressions in rule tests.
 // Add more here when a test needs them.
 var Functions = map[string]function.Function{
-	"merge": stdlib.MergeFunc,
+	"merge":      stdlib.MergeFunc,
+	"jsondecode": stdlib.JSONDecodeFunc,
 }
 
 // runner wraps helper.Runner so that evaluation behaves like TFLint's:

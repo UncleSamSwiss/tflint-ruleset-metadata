@@ -21,6 +21,20 @@ var azurermTags string
 // AzurermTags returns the azurerm resource types with a top-level `tags` attribute.
 func AzurermTags() []string { return parse(azurermTags) }
 
+//go:embed kubernetes_annotations.txt
+var kubernetesAnnotations string
+
+// KubernetesAnnotations returns the kubernetes resource types whose top-level
+// `metadata` block has `annotations`, plus kubernetes_manifest.
+func KubernetesAnnotations() []string { return parse(kubernetesAnnotations) }
+
+//go:embed kubernetes_labels.txt
+var kubernetesLabels string
+
+// KubernetesLabels returns the kubernetes resource types whose top-level `metadata`
+// block has `labels`, plus kubernetes_manifest.
+func KubernetesLabels() []string { return parse(kubernetesLabels) }
+
 func parse(list string) []string {
 	var types []string
 	for _, line := range strings.Split(list, "\n") {

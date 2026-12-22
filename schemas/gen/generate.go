@@ -51,6 +51,16 @@ func HasAttribute(name string) Selector {
 	}
 }
 
+// HasBlockAttribute selects resource types with a top-level block named block that
+// has the named attribute, e.g. kubernetes `metadata { annotations }`. Nested blocks
+// of the same name (such as pod templates) don't count.
+func HasBlockAttribute(block, attribute string) Selector {
+	return func(b Block) bool {
+		nested, ok := b.BlockTypes[block]
+		return ok && HasAttribute(attribute)(nested.Block)
+	}
+}
+
 type schemaJSON struct {
 	ProviderSchemas map[string]struct {
 		ResourceSchemas map[string]struct {

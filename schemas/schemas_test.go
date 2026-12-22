@@ -1,6 +1,7 @@
 package schemas_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/schemas"
@@ -28,6 +29,51 @@ func TestAzurermTagsLeavesOutTypesWithoutTags(t *testing.T) {
 	} {
 		if got[typ] {
 			t.Errorf("%s has no tags but is a Supported Type", typ)
+		}
+	}
+}
+
+func kubernetesLists() map[string][]string {
+	return map[string][]string{
+		"annotations": schemas.KubernetesAnnotations(),
+		"labels":      schemas.KubernetesLabels(),
+	}
+}
+
+func TestKubernetesListsLeaveOutTypesThatManageOrCarryNoMetadata(t *testing.T) {
+	for name, list := range kubernetesLists() {
+		got := set(list)
+		// kubernetes_labels / kubernetes_annotations manage metadata on other objects;
+		// the *_data types patch data into existing objects. Their metadata block has
+		// neither annotations nor labels, so the schema-derived lists leave them out
+		// without any hard-coded skip.
+		for _, typ := range []string{"kubernetes_labels", "kubernetes_annotations", "kubernetes_config_map_v1_data"} {
+			if got[typ] {
+				t.Errorf("%s: %s is a Supported Type", name, typ)
+			}
+		}
+		for _, typ := range list {
+			if strings.HasSuffix(typ, "_data") {
+				t.Errorf("%s: %s is a Supported Type", name, typ)
+			}
+		}
+	}
+}
+
+func TestKubernetesListsContainTypesWithMetadataAndKubernetesManifest(t *testing.T) {
+	for name, list := range kubernetesLists() {
+		got := set(list)
+		for _, typ := range []string{
+			"kubernetes_manifest",
+			"kubernetes_namespace_v1",
+			"kubernetes_config_map_v1",
+			"kubernetes_deployment_v1",
+			"kubernetes_service_v1",
+			"kubernetes_secret_v1",
+		} {
+			if !got[typ] {
+				t.Errorf("%s: %s is not a Supported Type", name, typ)
+			}
 		}
 	}
 }

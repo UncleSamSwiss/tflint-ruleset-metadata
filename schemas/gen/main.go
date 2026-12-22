@@ -32,6 +32,26 @@ var providers = []Provider{
 			Select:      HasAttribute("tags"),
 		}},
 	},
+	{
+		Source:  "hashicorp/kubernetes",
+		Version: "3.6.0",
+		// kubernetes_manifest's `manifest` is a dynamic attribute, so its metadata isn't
+		// visible in the schema.
+		Lists: []List{
+			{
+				File:        "kubernetes_annotations.txt",
+				Description: "Supported Types of metadata_kubernetes_annotations: kubernetes resource types whose top-level `metadata` block has `annotations`, plus kubernetes_manifest.",
+				Select:      HasBlockAttribute("metadata", "annotations"),
+				Extra:       []string{"kubernetes_manifest"},
+			},
+			{
+				File:        "kubernetes_labels.txt",
+				Description: "Supported Types of metadata_kubernetes_labels: kubernetes resource types whose top-level `metadata` block has `labels`, plus kubernetes_manifest.",
+				Select:      HasBlockAttribute("metadata", "labels"),
+				Extra:       []string{"kubernetes_manifest"},
+			},
+		},
+	},
 }
 
 func main() {

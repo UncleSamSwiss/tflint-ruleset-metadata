@@ -1,8 +1,8 @@
 # tflint-ruleset-metadata
 
-A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys and values on Terraform resources: Azure tags, and (planned) Kubernetes annotations and labels. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
+A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys and values on Terraform resources: Azure tags, and Kubernetes annotations and labels. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 
-> Work in progress (v0.1). Only `metadata_azurerm_tags` exists so far, checked against a small hand-seeded list of resource types.
+> Work in progress (v0.1). The kubectl rules don't exist yet.
 
 ## Installation
 
@@ -50,6 +50,22 @@ rule "metadata_azurerm_tags" {
 One issue is reported per Required Entry that isn't satisfied: at the resource when `tags` is missing, at `tags` when a key is missing, and at the value when it differs. Keys and values are compared case-sensitively ([ADR-0003](docs/adr/0003-case-sensitive-azure-tag-keys.md)). `*` as the whole expected value accepts any value, including an empty one.
 
 `severity` and `unresolved` are implemented by the plugin itself, because TFLint can't change a rule's severity in config ([ADR-0001](docs/adr/0001-plugin-provided-rule-severity.md)).
+
+### metadata_kubernetes_annotations and metadata_kubernetes_labels
+
+```hcl
+rule "metadata_kubernetes_annotations" {
+  enabled  = true
+  required = { "example.com/project" = "MyProject", "example.com/dir" = "{{ module_dir }}" }
+}
+
+rule "metadata_kubernetes_labels" {
+  enabled  = true
+  required = { "app.kubernetes.io/part-of" = "MyProject" }
+}
+```
+
+Same options and behaviour as `metadata_azurerm_tags` (`required`, `severity`, `unresolved`, `exclude`, `base_dir`, `outside_base_dir`). They check `hashicorp/kubernetes` resources whose top-level `metadata` block has `annotations` (or `labels`), read from `metadata { annotations = {...} }`, and `kubernetes_manifest`, read from `manifest.metadata.annotations` (or `labels`). Only top-level metadata is checked, not pod templates. `kubernetes_annotations`, `kubernetes_labels` and the `*_data` types manage other objects and aren't checked.
 
 ## Unknown values
 
