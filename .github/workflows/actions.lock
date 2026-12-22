@@ -9,6 +9,10 @@ workflows:
         - 'goreleaser/goreleaser-action@v7.3.0'
         - 'hashicorp/setup-terraform@v4.0.1'
         - 'terraform-linters/setup-tflint@v6.3.2'
+    '.github/workflows/bump-providers.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/setup-go@v7.1.0'
+        - 'hashicorp/setup-terraform@v4.0.1'
     '.github/workflows/release.yml':
         - 'actions/attest@v4.2.2'
         - 'actions/checkout@v7.0.1'

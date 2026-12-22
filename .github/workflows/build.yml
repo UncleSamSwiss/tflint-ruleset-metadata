@@ -3,6 +3,9 @@ name: build
 on:
   push:
   pull_request:
+  # bump-providers.yml dispatches this on its PR branch: its pushes (with GITHUB_TOKEN)
+  # trigger no push/pull_request runs.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -58,6 +61,8 @@ jobs:
         terraform_version: '1.17.3'
         # The wrapper would mix its own output into `terraform providers schema -json`.
         terraform_wrapper: false
+    - name: Test the provider bump PR script
+      run: scripts/open-bump-pr_test.sh
     - name: Regenerate
       run: go generate ./schemas
     - name: Check the committed lists are up to date

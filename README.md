@@ -93,6 +93,20 @@ make e2e      # end-to-end tests only (e2e/, harness in internal/e2etest); requi
 make install  # build and copy into ~/.tflint.d/plugins
 ```
 
+### Supported Type lists
+
+The lists in `schemas/` are generated from the provider versions pinned in `schemas/gen/versions.txt` (needs `terraform` on PATH):
+
+```sh
+go generate ./schemas                                  # regenerate for the pinned versions
+(cd schemas && go run ./gen -bump -report /tmp/r.md)   # raise the pins to the latest registry versions, regenerate, summarize
+scripts/open-bump-pr_test.sh                           # tests for the PR step of the scheduled bump
+```
+
+The `bump providers` workflow does the bump every Monday (or on demand via *Run workflow*) and opens or updates a PR on `bot/bump-providers` that lists the added and removed types. Nothing happens when every pin is already the latest version. PRs opened by a workflow don't trigger other workflows, so it dispatches the `build` workflow on the PR branch itself; its checks show on the PR.
+
+One-time setup: enable *Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests*, otherwise the workflow can't open the PR.
+
 ### Releasing
 
 Push a tag `vX.Y.Z` (or `vX.Y.Z-rc.N` for a pre-release). The `release` workflow builds static binaries with GoReleaser, using the Go version from `go.mod` like CI, attests `checksums.txt` and the zips, and then publishes the release. To check the release layout locally:
