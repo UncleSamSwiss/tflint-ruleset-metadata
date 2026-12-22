@@ -2,7 +2,7 @@
 
 A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys and values on Terraform resources: Azure tags, and Kubernetes annotations and labels. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 
-> Work in progress (v0.1). The kubectl rules don't exist yet.
+> Work in progress (v0.1).
 
 ## Installation
 
@@ -66,6 +66,25 @@ rule "metadata_kubernetes_labels" {
 ```
 
 Same options and behaviour as `metadata_azurerm_tags` (`required`, `severity`, `unresolved`, `exclude`, `base_dir`, `outside_base_dir`). They check `hashicorp/kubernetes` resources whose top-level `metadata` block has `annotations` (or `labels`), read from `metadata { annotations = {...} }`, and `kubernetes_manifest`, read from `manifest.metadata.annotations` (or `labels`). Only top-level metadata is checked, not pod templates. `kubernetes_annotations`, `kubernetes_labels` and the `*_data` types manage other objects and aren't checked.
+
+### metadata_kubectl_annotations and metadata_kubectl_labels
+
+```hcl
+rule "metadata_kubectl_annotations" {
+  enabled  = true
+  required = { "example.com/project" = "MyProject", "example.com/dir" = "{{ module_dir }}" }
+}
+
+rule "metadata_kubectl_labels" {
+  enabled  = true
+  required = { team = "platform" }
+}
+```
+
+They check `metadata.annotations` / `metadata.labels` in the `yaml_body` of `kubectl_manifest`, which both `alekc/kubectl` and `gavinbunney/kubectl` provide. They take the same options as `metadata_azurerm_tags`. `yaml_body` can be a YAML string or heredoc, or `yamlencode({ ... })`, which is read like any other metadata map (see below), so wrong values are reported at the value.
+
+- Two or more non-empty YAML documents in one `yaml_body` are a Violation, reported once by each enabled kubectl rule. Empty documents, such as from a leading or trailing `---`, are ignored.
+- A known `yaml_body` that isn't valid YAML makes every Required Entry Unresolved, with the parse error in the message.
 
 ## Unknown values
 

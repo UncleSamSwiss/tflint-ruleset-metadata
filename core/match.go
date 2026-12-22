@@ -26,8 +26,12 @@ type Finding struct {
 
 // Match judges each Required Entry on its own against md (ADR-0002).
 // resourceRange is where entries are reported when the metadata is missing entirely.
-// Keys and values are compared case-sensitively (ADR-0003).
+// Keys and values are compared case-sensitively (ADR-0003). Metadata that is
+// Invalid gives a single Violation instead, which has no Entry.
 func Match(kind Kind, required []Entry, md Metadata, resourceRange hcl.Range) []Finding {
+	if md.Invalid != "" {
+		return []Finding{{Outcome: Violation, Message: md.Invalid, Range: md.Range}}
+	}
 	findings := make([]Finding, 0, len(required))
 	for _, e := range required {
 		findings = append(findings, matchEntry(kind, e, md, resourceRange))
@@ -42,7 +46,11 @@ func matchEntry(kind Kind, e Entry, md Metadata, resourceRange hcl.Range) Findin
 	v, ok := md.Entries[e.Key]
 	if !ok {
 		if md.Incomplete {
-			return Finding{e, Unresolved, fmt.Sprintf("unresolved required %s: %s are not fully known without a plan", describe(kind, e), kind.Container), md.Range}
+			reason := md.UnresolvedReason
+			if reason == "" {
+				reason = kind.Container + " are not fully known without a plan"
+			}
+			return Finding{e, Unresolved, fmt.Sprintf("unresolved required %s: %s", describe(kind, e), reason), md.Range}
 		}
 		return Finding{e, Violation, fmt.Sprintf("missing required %s", describe(kind, e)), md.Range}
 	}
