@@ -17,6 +17,7 @@ const WildcardValue = "*"
 type ruleConfig struct {
 	Required map[string]string `hclext:"required,optional"`
 	Severity string            `hclext:"severity,optional"`
+	Exclude  []string          `hclext:"exclude,optional"`
 }
 
 // Settings is the validated configuration of one rule.
@@ -25,6 +26,9 @@ type Settings struct {
 	Required []Entry
 	// Severity is used for Violations.
 	Severity tflint.Severity
+	// Exclude lists the Excluded Types, as configured. The rule validates them against
+	// its Supported Types.
+	Exclude []string
 }
 
 // Entry is a Required Entry.
@@ -84,6 +88,7 @@ func parseConfig(raw ruleConfig) (*Settings, error) {
 		return nil, fmt.Errorf(`"severity": %w`, err)
 	}
 	s.Severity = sev
+	s.Exclude = raw.Exclude
 	return s, nil
 }
 

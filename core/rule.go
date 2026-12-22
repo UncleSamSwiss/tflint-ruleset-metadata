@@ -1,6 +1,8 @@
 package core
 
 import (
+	"fmt"
+
 	"github.com/terraform-linters/tflint-plugin-sdk/hclext"
 	"github.com/terraform-linters/tflint-plugin-sdk/tflint"
 )
@@ -28,8 +30,12 @@ func (r *Rule) Check(runner tflint.Runner) error {
 		return err
 	}
 
+	checked, err := r.checkedTypes(settings)
+	if err != nil {
+		return err
+	}
 	supported := map[string]bool{}
-	for _, t := range r.checkedTypes(settings) {
+	for _, t := range checked {
 		supported[t] = true
 	}
 
@@ -70,10 +76,29 @@ func (r *Rule) Check(runner tflint.Runner) error {
 	return nil
 }
 
-// checkedTypes returns the resource types this rule checks.
-// TODO(#4): subtract settings' exclude list.
-func (r *Rule) checkedTypes(_ *Settings) []string {
-	return r.adapter.SupportedTypes()
+// checkedTypes returns the resource types this rule checks: its Supported Types
+// minus the Excluded Types. Excluding a type that isn't Supported is a config error,
+// which catches typos and types that can't carry the Metadata Kind.
+func (r *Rule) checkedTypes(s *Settings) ([]string, error) {
+	supported := r.adapter.SupportedTypes()
+	isSupported := make(map[string]bool, len(supported))
+	for _, t := range supported {
+		isSupported[t] = true
+	}
+	excluded := map[string]bool{}
+	for _, t := range s.Exclude {
+		if !isSupported[t] {
+			return nil, fmt.Errorf(`%s: "exclude": %q is not a Supported Type of this rule`, r.Name(), t)
+		}
+		excluded[t] = true
+	}
+	var types []string
+	for _, t := range supported {
+		if !excluded[t] {
+			types = append(types, t)
+		}
+	}
+	return types, nil
 }
 
 // withSeverity returns the rule as seen by TFLint, but with the given severity.
