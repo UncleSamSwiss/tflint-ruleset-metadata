@@ -1,10 +1,12 @@
 # tflint-ruleset-metadata
 
-A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys and values on Terraform resources: Azure tags, and Kubernetes annotations and labels. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
+A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys **and values** on Terraform resources: Azure tags, and Kubernetes annotations and labels. An expected value can be a fixed string, `*` (any value), or `{{ module_dir }}`, the directory of the module being linted.
 
-> Work in progress (v0.1). The kubectl rules don't exist yet.
+Supported providers: `hashicorp/azurerm`, `hashicorp/kubernetes`, and kubectl (`alekc/kubectl` and `gavinbunney/kubectl`). Terms such as Required Entry, Violation and Unresolved are defined in [GLOSSARY.md](GLOSSARY.md); design decisions are recorded in [docs/adr/](docs/adr).
 
 ## Installation
+
+Add the plugin to `.tflint.hcl` and run `tflint --init`:
 
 ```hcl
 plugin "metadata" {
@@ -14,62 +16,171 @@ plugin "metadata" {
 
   # Recommended: fail `tflint --init` unless the release's GitHub artifact attestation verifies.
   signature = "attestation"
+}
+```
 
-  # Optional. {{ module_dir }} is measured from <Repo Root>/<base_dir>, or from
-  # base_dir itself if it is absolute. Default: the Repo Root (nearest .git).
+Releases are signed with [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds), so no `signing_key` is needed ([ADR-0004](docs/adr/0004-release-signing-with-artifact-attestations.md)). Without `signature = "attestation"`, TFLint's default (`auto`) also verifies the attestation, but would silently install an unsigned file if no attestation were found. You can check a download yourself with `gh attestation verify <file> --repo UncleSamSwiss/tflint-ruleset-metadata`.
+
+**Use `--config` with `--recursive` and `--chdir`.** TFLint looks for `.tflint.hcl` in each module directory, not in the directory it was started from, and silently falls back to its default configuration (which doesn't load this plugin) when it finds none. Pass the shared file explicitly:
+
+```sh
+tflint --recursive --config="$PWD/.tflint.hcl"
+```
+
+## Example configuration
+
+A complete `.tflint.hcl` that enables all five rules. Copy it, then change the Required Entries to your own:
+
+```hcl
+plugin "metadata" {
+  enabled   = true
+  source    = "github.com/UncleSamSwiss/tflint-ruleset-metadata"
+  version   = "0.1.0"
+  signature = "attestation"
+
+  # Optional: {{ module_dir }} is measured from <Repo Root>/terraform.
   base_dir = "terraform"
-
-  # Optional. Modules outside base_dir: "skip" (default) checks everything but the
-  # values that use {{ module_dir }} (their keys must still be present); "error"
-  # reports one issue per resource with such an entry.
+  # Optional: "skip" (default) or "error" for modules outside base_dir.
   outside_base_dir = "skip"
 }
-```
 
-`base_dir` and `outside_base_dir` can be overridden per rule. tflint looks for `.tflint.hcl` in each module directory, so with `--recursive` pass the shared config explicitly: `tflint --recursive --config="$PWD/.tflint.hcl"`.
-
-Then run `tflint --init`. Releases are signed with [GitHub artifact attestations](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations/using-artifact-attestations-to-establish-provenance-for-builds), so no `signing_key` is needed ([ADR-0004](docs/adr/0004-release-signing-with-artifact-attestations.md)). You can also check a download yourself with `gh attestation verify <file> --repo UncleSamSwiss/tflint-ruleset-metadata`.
-
-## Rules
-
-All rules are off by default.
-
-### metadata_azurerm_tags
-
-```hcl
 rule "metadata_azurerm_tags" {
-  enabled  = true
-  required = { project = "MyProject", owner = "*", "terraform-dir" = "{{ module_dir }}" }
-  severity   = "error"   # error (default) | warning | notice, for Violations
-  unresolved = "warning" # warning (default) | ignore | error, for Unresolved entries
+  enabled = true
+  required = {
+    project         = "MyProject"
+    owner           = "*"                  # must be present, any value
+    "terraform-dir" = "{{ module_dir }}"   # e.g. "networking/hub"
+  }
+  exclude    = ["azurerm_resource_group"] # Supported Types to skip
+  severity   = "error"                    # for Violations: error (default) | warning | notice
+  unresolved = "warning"                  # for Unresolved entries: warning (default) | ignore | error
 }
-```
 
-`{{ module_dir }}` is replaced with the Module Directory: the linted module's path relative to the Base Directory, with forward slashes, and `.` for the Base Directory itself. It is the same for a plain run, `--chdir`, `--recursive` and `--chdir --recursive`.
-
-One issue is reported per Required Entry that isn't satisfied: at the resource when `tags` is missing, at `tags` when a key is missing, and at the value when it differs. Keys and values are compared case-sensitively ([ADR-0003](docs/adr/0003-case-sensitive-azure-tag-keys.md)). `*` as the whole expected value accepts any value, including an empty one.
-
-`severity` and `unresolved` are implemented by the plugin itself, because TFLint can't change a rule's severity in config ([ADR-0001](docs/adr/0001-plugin-provided-rule-severity.md)).
-
-### metadata_kubernetes_annotations and metadata_kubernetes_labels
-
-```hcl
 rule "metadata_kubernetes_annotations" {
-  enabled  = true
-  required = { "example.com/project" = "MyProject", "example.com/dir" = "{{ module_dir }}" }
+  enabled = true
+  required = {
+    "example.com/project" = "MyProject"
+    "example.com/dir"     = "{{ module_dir }}"
+  }
 }
 
 rule "metadata_kubernetes_labels" {
   enabled  = true
   required = { "app.kubernetes.io/part-of" = "MyProject" }
+  severity = "warning"
+}
+
+rule "metadata_kubectl_annotations" {
+  enabled = true
+  required = {
+    "example.com/project" = "MyProject"
+    "example.com/dir"     = "{{ module_dir }}"
+  }
+}
+
+rule "metadata_kubectl_labels" {
+  enabled    = true
+  required   = { "app.kubernetes.io/part-of" = "MyProject" }
+  unresolved = "ignore"
 }
 ```
 
-Same options and behaviour as `metadata_azurerm_tags` (`required`, `severity`, `unresolved`, `exclude`, `base_dir`, `outside_base_dir`). They check `hashicorp/kubernetes` resources whose top-level `metadata` block has `annotations` (or `labels`), read from `metadata { annotations = {...} }`, and `kubernetes_manifest`, read from `manifest.metadata.annotations` (or `labels`). Only top-level metadata is checked, not pod templates. `kubernetes_annotations`, `kubernetes_labels` and the `*_data` types manage other objects and aren't checked.
+## Plugin options
+
+Set in the `plugin "metadata"` block. Each one can be overridden in any rule block.
+
+| Option | Default | Meaning |
+|---|---|---|
+| `base_dir` | the Repo Root | The Base Directory that `{{ module_dir }}` is measured from. A relative path is relative to the Repo Root, the nearest directory upwards from the module that contains `.git` (a directory, or a file for worktrees and submodules). An absolute path is used as is. |
+| `outside_base_dir` | `"skip"` | What to do with a module outside the Base Directory (for example `../dev/foo`), which has no Module Directory. `"skip"`: check everything except the values that use `{{ module_dir }}`; those keys must still be present, as if their expected value were `*`. `"error"`: report one issue per resource that has a Required Entry using `{{ module_dir }}`, at the resource and at the rule's `severity`. |
+
+If `{{ module_dir }}` is used, `base_dir` is relative (or unset) and no `.git` is found, for example in a source tarball, the rule fails with `no .git found in <dir> or any parent directory; set an absolute base_dir`. Without `{{ module_dir }}`, no `.git` is needed.
+
+## Rules
+
+| Rule | Checks | Where the metadata is read |
+|---|---|---|
+| `metadata_azurerm_tags` | `azurerm_*` resource types with a top-level `tags` attribute | `tags = { ... }` |
+| `metadata_kubernetes_annotations` | `kubernetes_*` resource types whose top-level `metadata` block has `annotations`, and `kubernetes_manifest` | `metadata { annotations = { ... } }`; `manifest.metadata.annotations` |
+| `metadata_kubernetes_labels` | `kubernetes_*` resource types whose top-level `metadata` block has `labels`, and `kubernetes_manifest` | `metadata { labels = { ... } }`; `manifest.metadata.labels` |
+| `metadata_kubectl_annotations` | `kubectl_manifest` (`alekc/kubectl` and `gavinbunney/kubectl`) | `metadata.annotations` in `yaml_body` |
+| `metadata_kubectl_labels` | `kubectl_manifest` (`alekc/kubectl` and `gavinbunney/kubectl`) | `metadata.labels` in `yaml_body` |
+
+All rules are **off by default**. There is one rule per provider and Metadata Kind, so each can be enabled, given a severity and silenced with `# tflint-ignore: <rule>` on its own.
+
+Only `resource` blocks of the linted module are checked, not data sources or module calls; child modules are checked when TFLint lints their own directory (for example with `--recursive`). A resource with `count` or `for_each` is reported once per block, not once per instance. Only top-level metadata is checked: nested metadata, such as pod templates or `default_node_pool.tags`, is not.
+
+### Rule options
+
+Every rule takes the same options:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `enabled` | `false` | Turns the rule on. |
+| `required` | (required) | The Required Entries: a map of key to expected value. An enabled rule with an empty or missing `required` is a config error. Quote keys that aren't plain identifiers, such as `"example.com/dir"`. |
+| `exclude` | `[]` | Supported Types this rule should skip. Naming a type the rule doesn't check is a config error (`"exclude": "<type>" is not a Supported Type of this rule`), which catches typos. |
+| `severity` | `"error"` | Severity of Violations: `"error"`, `"warning"` or `"notice"`. |
+| `unresolved` | `"warning"` | Severity of Unresolved entries (see [Unknown values](#unknown-values)): `"warning"`, `"error"`, or `"ignore"` to not report them. |
+| `base_dir` | from the plugin block | Overrides the plugin's `base_dir` for this rule. |
+| `outside_base_dir` | from the plugin block | Overrides the plugin's `outside_base_dir` for this rule. |
+
+**`severity` is provided by this plugin.** TFLint core can't change a rule's severity in config, and other rulesets hard-code it. This plugin sets the severity of each issue itself, so that Violations and Unresolved entries can be told apart ([ADR-0001](docs/adr/0001-plugin-provided-rule-severity.md)). TFLint's JSON output shows `notice` as `info`.
+
+### Expected values
+
+- **A fixed string** must match exactly. Keys and values are compared case-sensitively, Azure tag names included, even though Azure itself ignores their case ([ADR-0003](docs/adr/0003-case-sensitive-azure-tag-keys.md)).
+- **`*`**, as the whole value, is the Wildcard Value: the key must be present, and any value is accepted, including `""`. It is not a glob (`"web-*"` means the literal string), and a literal `*` can't be required.
+- **`{{ module_dir }}`** is replaced with the Module Directory: the linted module's directory relative to the Base Directory, with forward slashes (also on Windows), and `.` for the Base Directory itself. It is a plain token swap, so it can be part of a longer value (`"repo/{{ module_dir }}"`). It is the same whether TFLint runs from the module itself, from a parent with `--chdir`, or with `--recursive`. Any other `{{ name }}` is a config error.
+
+Extra keys on a resource are always allowed.
+
+### What is reported
+
+Each unsatisfied Required Entry is its own issue:
+
+| Situation | Reported at | Message |
+|---|---|---|
+| The metadata attribute or block is missing | the resource | `missing tags: required tag "project" = "MyProject"` |
+| A required key is missing from fully known metadata | the metadata map | `missing required tag "project" = "MyProject"` |
+| A key has a different value | the value | `tag "project" is "Other", expected "MyProject"` |
+| Outside Module with `outside_base_dir = "error"` | the resource | `module is outside base_dir "/repo/terraform": cannot resolve {{ module_dir }} for tag "terraform-dir"` |
+| An entry is Unresolved | the value or map | `unresolved required tag "project" = "MyProject": its value is not known without a plan` |
+
+For Kubernetes and kubectl the messages say `annotation` / `label` and `metadata.annotations` / `metadata.labels` instead. A Wildcard Value shows as `tag "owner" (any value)`.
+
+### metadata_azurerm_tags
+
+Checks `tags` on `hashicorp/azurerm` resources. Types without a `tags` attribute in the provider schema, such as `azurerm_role_assignment` or `azurerm_storage_container`, are not checked.
+
+### metadata_kubernetes_annotations, metadata_kubernetes_labels
+
+Check `hashicorp/kubernetes` resources. For regular resources the metadata is read from the top-level `metadata { annotations = ... }` (or `labels`) block; a missing `metadata` block or a block without the attribute is reported at the resource. For `kubernetes_manifest` it is read from `manifest.metadata.annotations` (or `labels`), including through `merge()` or locals at each level.
+
+`kubernetes_annotations` and `kubernetes_labels` manage metadata on other objects, and the `*_data` types (such as `kubernetes_config_map_v1_data`) have no annotations or labels in their schema, so none of them are checked.
+
+### metadata_kubectl_annotations, metadata_kubectl_labels
+
+Check `metadata.annotations` / `metadata.labels` in the `yaml_body` of `kubectl_manifest`, which both `alekc/kubectl` and `gavinbunney/kubectl` provide. `yaml_body` can be a YAML string or heredoc, or `yamlencode({ ... })`. With `yamlencode`, the argument is read like any other metadata map (see below), so issues point at the value; with a YAML string they point at `yaml_body`.
+
+- Two or more non-empty YAML documents in one `yaml_body` are a Violation, reported once by each enabled kubectl rule. Empty documents, such as from a leading or trailing `---`, are ignored.
+- A known `yaml_body` that isn't valid YAML makes every Required Entry Unresolved, with the parse error in the message.
+
+## Supported Types
+
+The plugin only checks resource types that can carry the Metadata Kind: a missing `tags` attribute could mean "forgotten" or "this type has no tags", and a linter can't tell which from the code. Instead of hand-written exempt lists, the lists are generated from the provider schemas (`terraform providers schema -json`) by [`schemas/gen`](schemas/gen) and embedded in the binary:
+
+- [`schemas/azurerm_tags.txt`](schemas/azurerm_tags.txt), from `hashicorp/azurerm`
+- [`schemas/kubernetes_annotations.txt`](schemas/kubernetes_annotations.txt) and [`schemas/kubernetes_labels.txt`](schemas/kubernetes_labels.txt), from `hashicorp/kubernetes`, plus `kubernetes_manifest`
+
+The first line of each file names the provider version it was generated from (pinned in [`schemas/gen/versions.txt`](schemas/gen/versions.txt)). A weekly job raises the pins to the latest provider versions and regenerates the lists; resource types added in later provider versions are checked from the next plugin release on. Use `exclude` for Supported Types you don't want checked.
 
 ## Unknown values
 
-TFLint can't know every value without a plan: a variable without a default, a resource attribute, and so on. One unknown element makes TFLint treat the whole map as unknown, so the plugin falls back to reading the expression itself: a literal `{ ... }` map has each value evaluated on its own, `local.NAME` is followed to the local's expression, and `merge(a, b, ...)` combines its arguments in order (later ones win).
+TFLint can't know every value without a plan: a variable without a default, a resource attribute, and so on. One unknown element makes TFLint treat the whole map as unknown, so the plugin falls back to reading the expression itself:
+
+- a literal `{ ... }` map has each value evaluated on its own,
+- `local.NAME` is followed to the local's expression,
+- `merge(a, b, ...)` combines its arguments in order, later ones winning.
 
 Each Required Entry is then judged on its own ([ADR-0002](docs/adr/0002-per-entry-unresolved-semantics.md)):
 
@@ -81,7 +192,7 @@ Each Required Entry is then judged on its own ([ADR-0002](docs/adr/0002-per-entr
 | key absent, metadata fully known | Violation |
 | known correct value, followed by an unknown `merge` argument | pass |
 
-Unresolved entries are reported as separate issues at the `unresolved` severity, never as Violations.
+An Unresolved entry is one that can be neither confirmed nor rejected without a plan. It is reported as a separate issue at the `unresolved` severity (default `warning`), never as a Violation, and `unresolved = "ignore"` hides them. Truly dynamic metadata, such as `manifest = jsondecode(var.json)`, stays Unresolved.
 
 ## Development
 
@@ -91,8 +202,10 @@ Go is pinned to 1.25 (newer Go breaks the SDK's gRPC dependency).
 make test     # unit tests, plus end-to-end tests if tflint is on PATH
 make e2e      # end-to-end tests only (e2e/, harness in internal/e2etest); requires tflint
 make install  # build and copy into ~/.tflint.d/plugins
+go generate ./schemas  # regenerate the Supported Types lists (needs terraform)
 ```
 
+<<<<<<< HEAD
 ### Supported Type lists
 
 The lists in `schemas/` are generated from the provider versions pinned in `schemas/gen/versions.txt` (needs `terraform` on PATH):
@@ -106,6 +219,8 @@ scripts/open-bump-pr_test.sh                           # tests for the PR step o
 The `bump providers` workflow does the bump every Monday (or on demand via *Run workflow*) and opens or updates a PR on `bot/bump-providers` that lists the added and removed types. Nothing happens when every pin is already the latest version. PRs opened by a workflow don't trigger other workflows, so it dispatches the `build` workflow on the PR branch itself; its checks show on the PR.
 
 One-time setup: enable *Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests*, otherwise the workflow can't open the PR.
+
+To bump a provider by hand, change its version in [`schemas/gen/versions.txt`](schemas/gen/versions.txt) and run `go generate ./schemas`. CI fails if the committed lists don't match the generator.
 
 ### Releasing
 

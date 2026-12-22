@@ -9,6 +9,8 @@ require (
 	github.com/hashicorp/hcl/v2 v2.25.0
 	github.com/terraform-linters/tflint-plugin-sdk v0.25.0
 	github.com/zclconf/go-cty v1.20.1
+	github.com/zclconf/go-cty-yaml v1.2.0
+	gopkg.in/yaml.v3 v3.0.1
 )
 
 require (

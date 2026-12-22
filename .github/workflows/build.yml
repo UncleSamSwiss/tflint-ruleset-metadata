@@ -45,7 +45,7 @@ jobs:
       run: make build
 
   schemas:
-    # The generated lists of Supported Types must match the provider versions pinned in schemas/gen/main.go.
+    # The generated lists of Supported Types must match the provider versions pinned in schemas/gen/versions.txt.
     name: generated schemas
     runs-on: ubuntu-latest
     steps:

@@ -44,6 +44,14 @@ type Metadata struct {
 	// a plan could supply keys that aren't in Entries. A Required Entry whose key is
 	// absent is then Unresolved instead of a Violation (ADR-0002).
 	Incomplete bool
+	// UnresolvedReason, if set, replaces the generic reason in the messages of
+	// Unresolved entries whose key is absent from an Incomplete Metadata, e.g.
+	// "yaml_body is not valid YAML: ...".
+	UnresolvedReason string
+	// Invalid, if set, means the metadata itself is a Violation, e.g. a yaml_body
+	// with several YAML documents. Match then reports this one message at Range
+	// instead of judging the Required Entries.
+	Invalid string
 	// Range is where missing keys are reported, normally the metadata attribute.
 	Range hcl.Range
 	// Entries holds the metadata entries whose keys could be read, by key.
