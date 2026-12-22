@@ -30,7 +30,7 @@ jobs:
       run: go vet ./...
     - name: Set up TFLint
       # For the end-to-end tests (e2e/), which run the real tflint binary.
-      uses: terraform-linters/setup-tflint@v4
+      uses: terraform-linters/setup-tflint@v6.3.2
       with:
         tflint_version: v0.66.0
     - name: Run tests
