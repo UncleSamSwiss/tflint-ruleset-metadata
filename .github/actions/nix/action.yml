@@ -27,7 +27,7 @@ runs:
       # No purging of the older caches: it needs `actions: write` in every job, and
       # GitHub evicts caches unused for 7 days anyway.
   - name: Build the dev shell
-    # Its GC roots keep the dev shell and the flake inputs (nixpkgs' source, which
+    # Its GC roots keep the dev shell, its bash and the flake inputs (nixpkgs' source, which
     # evaluating the flake needs) from the garbage collection above. The roots live
     # in RUNNER_TEMP, which lasts until the cache is saved at the end of the job.
     shell: bash
@@ -35,6 +35,8 @@ runs:
       roots=$RUNNER_TEMP/nix-gc-roots
       mkdir -p "$roots"
       nix develop --profile "$roots/dev-shell" --command true
+      # The bash that `nix develop` runs, from the flake's nixpkgs.
+      nix build --inputs-from . --out-link "$roots/bash-interactive" 'nixpkgs#bashInteractive^*'
       nix flake archive --json | grep -o '/nix/store/[^"]*' | while read -r path; do
         nix-store --add-root "$roots/${path##*/}" --realise "$path" > /dev/null
       done
