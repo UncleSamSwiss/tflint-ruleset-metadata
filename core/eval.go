@@ -3,6 +3,7 @@ package core
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/hashicorp/hcl/v2"
 	"github.com/hashicorp/hcl/v2/hclsyntax"
@@ -38,6 +39,10 @@ func ReadMap(runner tflint.Runner, expr hcl.Expression) (Metadata, error) {
 // always point into the resource being checked. A key in path that is absent from
 // fully known metadata gives empty, complete Metadata, reported at the nearest
 // enclosing expression.
+//
+// A level that is known not to be a map (e.g. `metadata = "x"`) makes the Metadata
+// Invalid: a Violation, reported once at that value, like a kubectl yaml_body with
+// several documents.
 func ReadMapAt(runner tflint.Runner, expr hcl.Expression, path ...string) (Metadata, error) {
 	r := &resolver{runner: runner, visiting: map[string]bool{}}
 	n := &node{expr: expr, rng: expr.Range()}
@@ -45,9 +50,10 @@ func ReadMapAt(runner tflint.Runner, expr hcl.Expression, path ...string) (Metad
 
 	// An open level makes everything below it Incomplete: an unknown part, e.g. a
 	// later merge() argument, could replace the whole child (merge() is shallow).
-	for _, key := range path {
-		m, err := r.asMap(n)
-		if err != nil {
+	var m *mapView
+	for depth := 0; ; depth++ {
+		var err error
+		if m, err = r.asMap(n); err != nil {
 			return md, err
 		}
 		switch {
@@ -55,10 +61,14 @@ func ReadMapAt(runner tflint.Runner, expr hcl.Expression, path ...string) (Metad
 			md.Incomplete = true
 			return md, nil
 		case !m.isMap:
-			return md, fmt.Errorf("%s: expected a map at %q, got %s", n.rng, key, n.val.Type().FriendlyName())
+			md.Invalid = notAMap(path[:depth], n.val)
+			return md, nil
 		}
 		md.Incomplete = md.Incomplete || m.open
-		child, ok := m.fields[key]
+		if depth == len(path) {
+			break
+		}
+		child, ok := m.fields[path[depth]]
 		if !ok {
 			return md, nil
 		}
@@ -66,18 +76,6 @@ func ReadMapAt(runner tflint.Runner, expr hcl.Expression, path ...string) (Metad
 		md.Range = child.rng
 	}
 
-	m, err := r.asMap(n)
-	if err != nil {
-		return md, err
-	}
-	switch {
-	case m.unknown:
-		md.Incomplete = true
-		return md, nil
-	case !m.isMap:
-		return md, fmt.Errorf("%s: expected a map, got %s", n.rng, n.val.Type().FriendlyName())
-	}
-	md.Incomplete = md.Incomplete || m.open
 	for key, child := range m.fields {
 		v, err := r.asString(child)
 		if err != nil {
@@ -363,6 +361,15 @@ func (r *resolver) asString(n *node) (Value, error) {
 		s = cty.StringVal("")
 	}
 	return Value{Value: s.AsString(), Range: n.rng}, nil
+}
+
+// notAMap is the Invalid message for a value at path that is known not to be a map.
+func notAMap(path []string, val cty.Value) string {
+	what := "the value"
+	if len(path) > 0 {
+		what = fmt.Sprintf("%q", strings.Join(path, "."))
+	}
+	return fmt.Sprintf("%s must be a map, got %s", what, val.Type().FriendlyName())
 }
 
 // literalValues maps each statically known key of a literal map expression to its

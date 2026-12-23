@@ -154,7 +154,7 @@ Checks `tags` on `hashicorp/azurerm` resources. Types without a `tags` attribute
 
 ### metadata_kubernetes_annotations, metadata_kubernetes_labels
 
-Check `hashicorp/kubernetes` resources. For regular resources the metadata is read from the top-level `metadata { annotations = ... }` (or `labels`) block; a missing `metadata` block or a block without the attribute is reported at the resource. For `kubernetes_manifest` it is read from `manifest.metadata.annotations` (or `labels`), including through `merge()` or locals at each level.
+Check `hashicorp/kubernetes` resources. For regular resources the metadata is read from the top-level `metadata { annotations = ... }` (or `labels`) block; a missing `metadata` block or a block without the attribute is reported at the resource. For `kubernetes_manifest` it is read from `manifest.metadata.annotations` (or `labels`), including through `merge()` or locals at each level. A level that is known not to be a map, such as `metadata = "x"`, is one Violation at that value.
 
 `kubernetes_annotations` and `kubernetes_labels` manage metadata on other objects, and the `*_data` types (such as `kubernetes_config_map_v1_data`) have no annotations or labels in their schema, so none of them are checked.
 
@@ -164,6 +164,7 @@ Check `metadata.annotations` / `metadata.labels` in the `yaml_body` of `kubectl_
 
 - Two or more non-empty YAML documents in one `yaml_body` are a Violation, reported once by each enabled kubectl rule. Empty documents, such as from a leading or trailing `---`, are ignored.
 - A known `yaml_body` that isn't valid YAML makes every Required Entry Unresolved, with the parse error in the message.
+- `metadata` or `metadata.annotations` / `metadata.labels` that is known not to be a map is one Violation, as is a key in them that isn't a scalar.
 
 ## Supported Types
 

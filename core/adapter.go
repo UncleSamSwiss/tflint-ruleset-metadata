@@ -48,7 +48,8 @@ type Metadata struct {
 	// Unresolved entries whose key is absent from an Incomplete Metadata, e.g.
 	// "yaml_body is not valid YAML: ...".
 	UnresolvedReason string
-	// Invalid, if set, means the metadata itself is a Violation, e.g. a yaml_body
+	// Invalid, if set, means the metadata itself is a Violation, e.g. a value known
+	// not to be a map where one is expected (ReadMapAt), or a yaml_body
 	// with several YAML documents. Match then reports this one message at Range
 	// instead of judging the Required Entries.
 	Invalid string

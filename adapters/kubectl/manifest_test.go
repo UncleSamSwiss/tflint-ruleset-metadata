@@ -240,6 +240,19 @@ resource "kubectl_manifest" "cm" {
 			},
 		},
 		{
+			name:   "yamlencode, field that isn't a map is one Violation",
+			config: projectConfig,
+			main: `
+resource "kubectl_manifest" "cm" {
+  yaml_body = yamlencode({
+    metadata = { {{field}} = "x" }
+  })
+}`,
+			want: []issue{
+				violation(`"metadata.{{field}}" must be a map, got string`, 4, 32, 35),
+			},
+		},
+		{
 			name:   "unknown yaml_body that isn't yamlencode",
 			config: projectConfig,
 			main: `

@@ -278,6 +278,15 @@ resource "kubernetes_manifest" "m" {
 			want: []want{{false, `missing metadata.FIELD: required KIND "project" = "MyProject"`, 2, 1, 35}},
 		},
 		{
+			name:   "metadata that isn't a map is one Violation",
+			config: wildcardConfig,
+			main: `
+resource "kubernetes_manifest" "m" {
+  manifest = { metadata = "m" }
+}`,
+			want: []want{{false, `"metadata" must be a map, got string`, 3, 27, 30}},
+		},
+		{
 			name:   "metadata without the attribute",
 			config: projectConfig,
 			main: `
