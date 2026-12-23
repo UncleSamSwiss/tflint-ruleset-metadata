@@ -208,6 +208,80 @@
           "block": {"attributes": {"tags": {"type": ["map", "string"], "optional": true}}}
         }
       }
+    },
+    "registry.terraform.io/hashicorp/google": {
+      "resource_schemas": {
+        "google_storage_bucket": {
+          "version": 0,
+          "block": {"attributes": {
+            "name": {"type": "string", "required": true},
+            "labels": {"type": ["map", "string"], "optional": true},
+            "effective_labels": {"type": ["map", "string"], "computed": true},
+            "terraform_labels": {"type": ["map", "string"], "computed": true}
+          }}
+        },
+        "google_compute_instance": {
+          "version": 0,
+          "block": {"attributes": {
+            "labels": {"type": ["map", "string"], "optional": true},
+            "effective_labels": {"type": ["map", "string"], "computed": true},
+            "terraform_labels": {"type": ["map", "string"], "computed": true}
+          }}
+        },
+        "google_cloud_identity_group": {
+          "version": 0,
+          "block": {"attributes": {"labels": {"type": ["map", "string"], "required": true}}}
+        },
+        "google_deployment_manager_deployment": {
+          "version": 0,
+          "block": {
+            "attributes": {"name": {"type": "string", "required": true}},
+            "block_types": {"labels": {"nesting_mode": "set", "block": {"attributes": {
+              "key": {"type": "string", "optional": true},
+              "value": {"type": "string", "optional": true}
+            }}}}
+          }
+        },
+        "google_project_iam_member": {
+          "version": 0,
+          "block": {"attributes": {"role": {"type": "string", "required": true}}}
+        }
+      },
+      "data_source_schemas": {
+        "google_compute_network": {
+          "version": 0,
+          "block": {"attributes": {"labels": {"type": ["map", "string"], "optional": true}}}
+        }
+      }
+    },
+    "registry.terraform.io/hashicorp/google-beta": {
+      "resource_schemas": {
+        "google_storage_bucket": {
+          "version": 0,
+          "block": {"attributes": {
+            "name": {"type": "string", "required": true},
+            "labels": {"type": ["map", "string"], "optional": true},
+            "effective_labels": {"type": ["map", "string"], "computed": true},
+            "terraform_labels": {"type": ["map", "string"], "computed": true}
+          }}
+        },
+        "google_cloud_identity_group": {
+          "version": 0,
+          "block": {"attributes": {"labels": {"type": ["map", "string"], "required": true}}}
+        },
+        "google_beta_only_thing": {
+          "version": 0,
+          "block": {"attributes": {
+            "labels": {"type": ["map", "string"], "optional": true},
+            "effective_labels": {"type": ["map", "string"], "computed": true},
+            "terraform_labels": {"type": ["map", "string"], "computed": true}
+          }}
+        },
+        "google_beta_list_shaped": {
+          "version": 0,
+          "block": {"attributes": {"labels": {"type": ["list", "string"], "optional": true}}}
+        }
+      }
     }
   }
 }
