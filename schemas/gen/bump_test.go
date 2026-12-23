@@ -15,12 +15,13 @@ const testPins = `# Pinned provider versions.
 hashicorp/azurerm 5.16.0
 hashicorp/kubernetes 3.6.0
 hashicorp/aws 6.0.0
+Azure/azapi 2.14.0
 hashicorp/google 8.0.0
 hashicorp/google-beta 8.0.0
 `
 
 func TestBumpRaisesOutdatedPinsAndKeepsTheRest(t *testing.T) {
-	latest := map[string]string{"hashicorp/azurerm": "5.17.0", "hashicorp/aws": "6.0.0", "hashicorp/google": "8.0.0", "hashicorp/google-beta": "8.0.0", "hashicorp/kubernetes": "3.6.0"}
+	latest := map[string]string{"hashicorp/azurerm": "5.17.0", "hashicorp/aws": "6.0.0", "hashicorp/kubernetes": "3.6.0", "Azure/azapi": "2.14.0", "hashicorp/google": "8.0.0", "hashicorp/google-beta": "8.0.0"}
 
 	got, changes, err := Bump([]byte(testPins), func(source string) (string, error) { return latest[source], nil })
 	if err != nil {
@@ -31,6 +32,7 @@ func TestBumpRaisesOutdatedPinsAndKeepsTheRest(t *testing.T) {
 hashicorp/azurerm 5.17.0
 hashicorp/kubernetes 3.6.0
 hashicorp/aws 6.0.0
+Azure/azapi 2.14.0
 hashicorp/google 8.0.0
 hashicorp/google-beta 8.0.0
 `
@@ -175,10 +177,10 @@ func TestBumpCommandUpdatesPinsRegeneratesListsAndWritesTheReport(t *testing.T) 
 	// The committed list before the bump: azurerm_role_assignment has since lost `tags`
 	// and azurerm_kubernetes_cluster gained it (see testdata/schema.json).
 	writeFile(t, filepath.Join(dir, "azurerm_tags.txt"), "# old\nazurerm_resource_group\nazurerm_role_assignment\n")
-	registry := fakeRegistry(t, map[string]string{"hashicorp/azurerm": "5.17.0", "hashicorp/aws": "6.0.0", "hashicorp/google": "8.0.0", "hashicorp/google-beta": "8.0.0", "hashicorp/kubernetes": "3.6.0"})
+	registry := fakeRegistry(t, map[string]string{"hashicorp/azurerm": "5.17.0", "hashicorp/aws": "6.0.0", "hashicorp/kubernetes": "3.6.0", "Azure/azapi": "2.14.0", "hashicorp/google": "8.0.0", "hashicorp/google-beta": "8.0.0"})
 
 	err := run([]string{"-bump", "-registry", registry, "-pins", pins, "-report", report,
-		"-schema", "testdata/schema.json", "-out", dir})
+		"-schema", "testdata/schema.json", "-bicep", "testdata/bicep", "-out", dir})
 	if err != nil {
 		t.Fatalf("unexpected error: %s", err)
 	}
@@ -208,10 +210,10 @@ func TestBumpCommandChangesNothingWhenEveryPinIsLatest(t *testing.T) {
 	pins := filepath.Join(dir, "versions.txt")
 	report := filepath.Join(dir, "report.md")
 	writeFile(t, pins, testPins)
-	registry := fakeRegistry(t, map[string]string{"hashicorp/azurerm": "5.16.0", "hashicorp/aws": "6.0.0", "hashicorp/google": "8.0.0", "hashicorp/google-beta": "8.0.0", "hashicorp/kubernetes": "3.6.0"})
+	registry := fakeRegistry(t, map[string]string{"hashicorp/azurerm": "5.16.0", "hashicorp/aws": "6.0.0", "hashicorp/kubernetes": "3.6.0", "Azure/azapi": "2.14.0", "hashicorp/google": "8.0.0", "hashicorp/google-beta": "8.0.0"})
 
 	err := run([]string{"-bump", "-registry", registry, "-pins", pins, "-report", report,
-		"-schema", "testdata/schema.json", "-out", dir})
+		"-schema", "testdata/schema.json", "-bicep", "testdata/bicep", "-out", dir})
 	if err != nil {
 		t.Fatalf("unexpected error: %s", err)
 	}

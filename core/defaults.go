@@ -147,8 +147,9 @@ func (d *providerDefaults) providerOf(resource *hclext.Block) string {
 }
 
 // apply combines md, the resource's own Metadata, with the defaults it receives.
+// A resource to Skip receives none.
 func (d *providerDefaults) apply(resource *hclext.Block, md Metadata) (Metadata, error) {
-	if md.Invalid != "" || (d.Precedence == WholeMap && !md.Missing) {
+	if md.Skip || md.Invalid != "" || (d.Precedence == WholeMap && !md.Missing) {
 		return md, nil
 	}
 	receives, err := d.Receives(d.runner, resource)

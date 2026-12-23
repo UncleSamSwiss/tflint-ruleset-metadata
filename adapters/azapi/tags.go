@@ -1,0 +1,83 @@
+// Package azapi is the adapter for Azure/azapi resources, whose Metadata is the
+// `tags` of azapi_resource: the top-level `tags` attribute or `body.tags`, checked only
+// when the resource's ARM Type can carry tags.
+package azapi
+
+import (
+	"github.com/terraform-linters/tflint-plugin-sdk/hclext"
+	"github.com/terraform-linters/tflint-plugin-sdk/tflint"
+	"github.com/zclconf/go-cty/cty"
+
+	"github.com/UncleSamSwiss/tflint-ruleset-metadata/core"
+	"github.com/UncleSamSwiss/tflint-ruleset-metadata/schemas"
+)
+
+// TagsAdapter reads the tags of azapi_resource resources.
+type TagsAdapter struct{}
+
+var _ core.Adapter = TagsAdapter{}
+
+// NewTagsRule returns the metadata_azapi_tags rule.
+func NewTagsRule() *core.Rule { return core.NewRule(TagsAdapter{}) }
+
+func (TagsAdapter) RuleName() string { return "metadata_azapi_tags" }
+
+func (TagsAdapter) Kind() core.Kind { return core.Kind{Singular: "tag", Container: "tags"} }
+
+func (TagsAdapter) SupportedTypes() []string { return schemas.Types(schemas.AzapiTags) }
+
+func (TagsAdapter) Schema() *hclext.BodySchema {
+	return &hclext.BodySchema{Attributes: []hclext.AttributeSchema{{Name: "type"}, {Name: "tags"}, {Name: "body"}}}
+}
+
+// unknownTypeReason explains the Unresolved entries of a resource that sets no tags
+// and whose ARM Type isn't known.
+const unknownTypeReason = `"type" is not known without a plan, so whether its ARM Type can carry tags is unknown`
+
+func (TagsAdapter) Extract(runner tflint.Runner, resource *hclext.Block) (core.Metadata, error) {
+	// azapi requires `type`; without one (or with a known non-string) there is
+	// nothing to check.
+	typ, ok := resource.Body.Attributes["type"]
+	if !ok {
+		return core.Metadata{Skip: true}, nil
+	}
+	val, err := core.Evaluate(runner, typ.Expr)
+	if err != nil {
+		return core.Metadata{}, err
+	}
+	typeKnown := val.IsWhollyKnown()
+	if typeKnown && (val.IsNull() || val.Type() != cty.String || !canCarryTags(val.AsString())) {
+		return core.Metadata{Skip: true}, nil
+	}
+
+	md, err := readTags(runner, resource)
+	if err != nil || typeKnown {
+		return md, err
+	}
+	// The resource sets no tags: if its ARM Type can't carry any, that's right.
+	if md.Missing {
+		return core.Metadata{Incomplete: true, UnresolvedReason: unknownTypeReason, Range: resource.DefRange}, nil
+	}
+	return md, nil
+}
+
+// readTags reads the tags of an azapi_resource: the top-level `tags` attribute, or
+// else `body.tags` (azapi rejects setting both). Missing means neither is set.
+func readTags(runner tflint.Runner, resource *hclext.Block) (core.Metadata, error) {
+	if attr, ok := resource.Body.Attributes["tags"]; ok {
+		return core.ReadMapAt(runner, attr.Expr)
+	}
+	body, ok := resource.Body.Attributes["body"]
+	if !ok {
+		return core.Metadata{Missing: true}, nil
+	}
+	// A body known to have no `tags` key sets no tags.
+	top, err := core.ReadMapAt(runner, body.Expr)
+	if err != nil {
+		return core.Metadata{}, err
+	}
+	if _, has := top.Entries["tags"]; !has && !top.Incomplete && top.Invalid == "" {
+		return core.Metadata{Missing: true}, nil
+	}
+	return core.ReadMapAt(runner, body.Expr, "tags")
+}

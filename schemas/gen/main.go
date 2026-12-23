@@ -6,6 +6,10 @@
 // plus network access to download the providers. With -schema it reads an existing
 // `terraform providers schema -json` output instead of running Terraform.
 //
+// The ARM Type lists of metadata_azapi_tags come from azapi's bicep-types data
+// instead (see arm.go), streamed from the source tarball of the pinned azapi release
+// on GitHub; with -bicep it reads a local copy of that data.
+//
 // To bump the providers, run `go run ./gen -bump` in the schemas directory: it raises
 // every pin in versions.txt to the latest stable version in the Terraform registry and
 // regenerates the lists; -report writes a summary of the added and removed types. The
@@ -100,7 +104,22 @@ var providers = []Provider{
 			},
 		},
 	},
+	{
+		// The ARM Type lists of azapi come from its bicep-types data (see arm.go).
+		Source: azapiSource,
+		Lists: []List{{
+			File:        "azapi_tags.txt",
+			Description: "Supported Types of metadata_azapi_tags: azapi resource types with a top-level `tags` attribute.",
+			Select:      HasAttribute("tags"),
+		}},
+	},
 }
+
+// azapiSource is the provider whose bicep-types data the ARM Type lists come from.
+const azapiSource = "Azure/azapi"
+
+// defaultBicepURL is where the source tarball of an azapi release is downloaded from.
+const defaultBicepURL = "https://codeload.github.com/Azure/terraform-provider-azapi/tar.gz/refs/tags/v{version}"
 
 func main() {
 	log.SetFlags(0)
@@ -119,6 +138,8 @@ func run(args []string) error {
 	bump := fs.Bool("bump", false, "first raise every pin to the latest stable version in the registry; does nothing if all pins are latest")
 	registry := fs.String("registry", DefaultRegistry, "Terraform registry for -bump")
 	reportFile := fs.String("report", "", "with -bump: write a Markdown summary of the version changes and added/removed types to this file")
+	bicepDir := fs.String("bicep", "", "read azapi's bicep-types data (internal/azure/generated) from this directory instead of downloading it")
+	bicepURL := fs.String("bicep-url", defaultBicepURL, "URL of the source tarball of the pinned azapi release; {version} is replaced by its version")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -160,6 +181,9 @@ func run(args []string) error {
 	}
 	files, err := Generate(schema, pinned)
 	if err != nil {
+		return err
+	}
+	if err := addARMTypes(files, pinned, *bicepDir, *bicepURL); err != nil {
 		return err
 	}
 

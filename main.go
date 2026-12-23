@@ -1,12 +1,13 @@
 // Command tflint-ruleset-metadata is a TFLint plugin that requires specific metadata
-// entries (AWS and Azure tags, Google Cloud labels, Kubernetes annotations and labels)
-// on Terraform resources.
+// entries (AWS tags, Azure tags from azurerm and azapi, Google Cloud labels,
+// Kubernetes annotations and labels) on Terraform resources.
 package main
 
 import (
 	"github.com/terraform-linters/tflint-plugin-sdk/plugin"
 
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/adapters/aws"
+	"github.com/UncleSamSwiss/tflint-ruleset-metadata/adapters/azapi"
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/adapters/azurerm"
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/adapters/google"
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/adapters/kubectl"
@@ -23,6 +24,7 @@ func main() {
 			// One line per rule; new adapters are registered here.
 			aws.NewTagsRule(),
 			azurerm.NewTagsRule(),
+			azapi.NewTagsRule(),
 			google.NewLabelsRule(),
 			kubernetes.NewAnnotationsRule(),
 			kubernetes.NewLabelsRule(),

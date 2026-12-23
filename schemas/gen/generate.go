@@ -163,10 +163,13 @@ func Generate(schema []byte, providers []Provider) (map[string][]byte, error) {
 
 // findProvider looks a provider up by source address, ignoring the registry host, so
 // that both Terraform (registry.terraform.io) and OpenTofu (registry.opentofu.org) output works.
+// Case is ignored: Terraform lowercases the address (Azure/azapi is "azure/azapi").
 func findProvider(s schemaJSON, source string) (map[string]struct {
 	Block Block `json:"block"`
 }, bool) {
+	source = strings.ToLower(source)
 	for addr, p := range s.ProviderSchemas {
+		addr = strings.ToLower(addr)
 		if addr == source || strings.HasSuffix(addr, "/"+source) {
 			return p.ResourceSchemas, true
 		}
