@@ -190,7 +190,8 @@ func (r *resolver) fallback(n *node) (*mapView, error) {
 
 // merge combines the arguments' views in order: later arguments win, like merge().
 // An argument nothing is known about could supply any key, but doesn't hide the
-// keys before it (ADR-0002: a known value followed by an unknown argument passes).
+// keys before it (ADR-0002: a known value followed by an unknown argument is
+// trusted, whether it passes or is a Violation).
 func (r *resolver) merge(n *node, args []hcl.Expression) (*mapView, error) {
 	m := &mapView{isMap: true, fields: map[string]*node{}}
 	for _, arg := range args {

@@ -192,6 +192,9 @@ Each Required Entry is then judged on its own ([ADR-0002](docs/adr/0002-per-entr
 | key absent, but an unknown part (e.g. `var.extra` in `merge(local.common, var.extra)`) could supply it | Unresolved |
 | key absent, metadata fully known | Violation |
 | known correct value, followed by an unknown `merge` argument | pass |
+| known wrong value, followed by an unknown `merge` argument | Violation |
+
+A known value is trusted although a later unknown `merge` argument could override it: such overrides are rare, and treating them as Unresolved would make nearly every `merge()` with a variable Unresolved. `merge()` is shallow, so an unknown argument at an outer level of `kubernetes_manifest` or `yamlencode` (`metadata = merge({ annotations = {...} }, var.extra)`) could replace the whole inner map: a key absent from it is Unresolved.
 
 An Unresolved entry is one that can be neither confirmed nor rejected without a plan. It is reported as a separate issue at the `unresolved` severity (default `warning`), never as a Violation, and `unresolved = "ignore"` hides them. Truly dynamic metadata, such as `manifest = jsondecode(var.json)`, stays Unresolved.
 

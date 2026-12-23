@@ -132,6 +132,19 @@ resource "azurerm_resource_group" "rg" {
 			},
 		},
 		{
+			// ADR-0002: var.unknown could override it, but overrides are rare.
+			name:   "merge({...}, var.y): wrong literal value is still a Violation",
+			config: projectConfig,
+			main: `
+variable "unknown" {}
+resource "azurerm_resource_group" "rg" {
+  tags = merge({ project = "Wrong" }, var.unknown)
+}`,
+			want: []rt.Issue{
+				violation(`tag "project" is "Wrong", expected "MyProject"`, 4, 28, 35),
+			},
+		},
+		{
 			name:   "key absent, metadata fully known",
 			config: wildcardConfig,
 			main: `
