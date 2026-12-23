@@ -1,0 +1,49 @@
+name: bump providers
+
+# Keeps the Supported Type lists current: raises the provider pins in
+# schemas/gen/versions.txt to the latest registry versions, regenerates the lists and
+# opens (or updates) a PR that shows the added and removed types. No PR when every pin
+# is already the latest version.
+#
+# Repository setting required: Settings > Actions > General > Workflow permissions >
+# "Allow GitHub Actions to create and approve pull requests".
+
+on:
+  schedule:
+  - cron: '23 5 * * 1' # Mondays 05:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write      # push the bump branch
+  pull-requests: write # open or update the PR
+  actions: write       # dispatch build.yml on the bump branch
+
+concurrency:
+  group: bump-providers
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout
+      uses: actions/checkout@v7.0.1
+    - name: Set up Go
+      uses: actions/setup-go@v7.1.0
+      with:
+        go-version-file: go.mod
+    - name: Set up Terraform
+      uses: hashicorp/setup-terraform@v4.0.1
+      with:
+        terraform_version: '1.17.3'
+        # The wrapper would mix its own output into `terraform providers schema -json`.
+        terraform_wrapper: false
+    - name: Bump the pins and regenerate the lists
+      working-directory: schemas
+      run: go run ./gen -bump -report "$RUNNER_TEMP/bump-report.md"
+    - name: Open or update the PR
+      # The PR is opened with GITHUB_TOKEN, which doesn't trigger build.yml by itself:
+      # the script dispatches build.yml on the bump branch, so the full suite runs on the PR.
+      run: scripts/open-bump-pr.sh "$RUNNER_TEMP/bump-report.md"
+      env:
+        GH_TOKEN: ${{ github.token }}
+        BASE: ${{ github.ref_name }}

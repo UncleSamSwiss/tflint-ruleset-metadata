@@ -1,0 +1,104 @@
+package schemas_test
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/UncleSamSwiss/tflint-ruleset-metadata/schemas"
+)
+
+func TestTypesPanicsForAnUnknownList(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error(`Types("no_such_list") did not panic`)
+		}
+	}()
+	schemas.Types("no_such_list")
+}
+
+func set(types []string) map[string]bool {
+	m := make(map[string]bool, len(types))
+	for _, t := range types {
+		m[t] = true
+	}
+	return m
+}
+
+func TestAzurermTagsLeavesOutTypesWithoutTags(t *testing.T) {
+	got := set(schemas.Types(schemas.AzurermTags))
+	for _, typ := range []string{
+		"azurerm_role_assignment",
+		"azurerm_role_definition",
+		"azurerm_federated_identity_credential",
+		"azurerm_storage_container",
+		"azurerm_storage_blob",
+		"azurerm_storage_account_network_rules",
+		"azurerm_storage_management_policy",
+		"azurerm_storage_container_immutability_policy",
+	} {
+		if got[typ] {
+			t.Errorf("%s has no tags but is a Supported Type", typ)
+		}
+	}
+}
+
+func kubernetesLists() map[string][]string {
+	return map[string][]string{
+		"annotations": schemas.Types(schemas.KubernetesAnnotations),
+		"labels":      schemas.Types(schemas.KubernetesLabels),
+	}
+}
+
+func TestKubernetesListsLeaveOutTypesThatManageOrCarryNoMetadata(t *testing.T) {
+	for name, list := range kubernetesLists() {
+		got := set(list)
+		// kubernetes_labels / kubernetes_annotations manage metadata on other objects;
+		// the *_data types patch data into existing objects. Their metadata block has
+		// neither annotations nor labels, so the schema-derived lists leave them out
+		// without any hard-coded skip.
+		for _, typ := range []string{"kubernetes_labels", "kubernetes_annotations", "kubernetes_config_map_v1_data"} {
+			if got[typ] {
+				t.Errorf("%s: %s is a Supported Type", name, typ)
+			}
+		}
+		for _, typ := range list {
+			if strings.HasSuffix(typ, "_data") {
+				t.Errorf("%s: %s is a Supported Type", name, typ)
+			}
+		}
+	}
+}
+
+func TestKubernetesListsContainTypesWithMetadataAndKubernetesManifest(t *testing.T) {
+	for name, list := range kubernetesLists() {
+		got := set(list)
+		for _, typ := range []string{
+			"kubernetes_manifest",
+			"kubernetes_namespace_v1",
+			"kubernetes_config_map_v1",
+			"kubernetes_deployment_v1",
+			"kubernetes_service_v1",
+			"kubernetes_secret_v1",
+		} {
+			if !got[typ] {
+				t.Errorf("%s: %s is not a Supported Type", name, typ)
+			}
+		}
+	}
+}
+
+func TestAzurermTagsContainsTypesWithTags(t *testing.T) {
+	got := set(schemas.Types(schemas.AzurermTags))
+	for _, typ := range []string{
+		"azurerm_resource_group",
+		"azurerm_storage_account",
+		"azurerm_key_vault",
+		"azurerm_kubernetes_cluster",
+		"azurerm_linux_virtual_machine",
+		"azurerm_user_assigned_identity",
+	} {
+		if !got[typ] {
+			t.Errorf("%s has tags but is not a Supported Type", typ)
+		}
+	}
+}

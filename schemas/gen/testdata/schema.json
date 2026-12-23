@@ -1,0 +1,143 @@
+{
+  "format_version": "1.0",
+  "provider_schemas": {
+    "registry.terraform.io/hashicorp/azurerm": {
+      "provider": {"version": 0, "block": {"attributes": {"features": {"type": "string", "optional": true}}}},
+      "resource_schemas": {
+        "azurerm_resource_group": {
+          "version": 0,
+          "block": {
+            "attributes": {
+              "name": {"type": "string", "required": true},
+              "tags": {"type": ["map", "string"], "optional": true}
+            }
+          }
+        },
+        "azurerm_role_assignment": {
+          "version": 0,
+          "block": {"attributes": {"scope": {"type": "string", "required": true}}}
+        },
+        "azurerm_kubernetes_cluster": {
+          "version": 0,
+          "block": {
+            "attributes": {"tags": {"type": ["map", "string"], "optional": true}},
+            "block_types": {
+              "default_node_pool": {
+                "nesting_mode": "list",
+                "block": {"attributes": {"tags": {"type": ["map", "string"], "optional": true}}}
+              }
+            }
+          }
+        },
+        "azurerm_nested_only": {
+          "version": 0,
+          "block": {
+            "block_types": {
+              "settings": {
+                "nesting_mode": "list",
+                "block": {"attributes": {"tags": {"type": ["map", "string"], "optional": true}}}
+              }
+            }
+          }
+        }
+      },
+      "data_source_schemas": {
+        "azurerm_data_with_tags": {
+          "version": 0,
+          "block": {"attributes": {"tags": {"type": ["map", "string"], "computed": true}}}
+        }
+      }
+    },
+    "registry.terraform.io/hashicorp/kubernetes": {
+      "resource_schemas": {
+        "kubernetes_namespace_v1": {
+          "version": 0,
+          "block": {
+            "block_types": {
+              "metadata": {
+                "nesting_mode": "list",
+                "block": {"attributes": {
+                  "name": {"type": "string", "optional": true},
+                  "annotations": {"type": ["map", "string"], "optional": true},
+                  "labels": {"type": ["map", "string"], "optional": true}
+                }}
+              }
+            }
+          }
+        },
+        "kubernetes_labels_only": {
+          "version": 0,
+          "block": {
+            "block_types": {
+              "metadata": {
+                "nesting_mode": "list",
+                "block": {"attributes": {"labels": {"type": ["map", "string"], "optional": true}}}
+              }
+            }
+          }
+        },
+        "kubernetes_labels": {
+          "version": 0,
+          "block": {
+            "attributes": {"labels": {"type": ["map", "string"], "required": true}},
+            "block_types": {
+              "metadata": {
+                "nesting_mode": "list",
+                "block": {"attributes": {"name": {"type": "string", "required": true}, "namespace": {"type": "string", "optional": true}}}
+              }
+            }
+          }
+        },
+        "kubernetes_annotations": {
+          "version": 0,
+          "block": {
+            "attributes": {"annotations": {"type": ["map", "string"], "optional": true}},
+            "block_types": {
+              "metadata": {
+                "nesting_mode": "list",
+                "block": {"attributes": {"name": {"type": "string", "required": true}}}
+              }
+            }
+          }
+        },
+        "kubernetes_config_map_v1_data": {
+          "version": 0,
+          "block": {
+            "attributes": {"data": {"type": ["map", "string"], "required": true}},
+            "block_types": {
+              "metadata": {
+                "nesting_mode": "list",
+                "block": {"attributes": {"name": {"type": "string", "required": true}}}
+              }
+            }
+          }
+        },
+        "kubernetes_deployment_v1": {
+          "version": 0,
+          "block": {
+            "block_types": {
+              "spec": {
+                "nesting_mode": "list",
+                "block": {"block_types": {"template": {"nesting_mode": "list", "block": {"block_types": {
+                  "metadata": {"nesting_mode": "list", "block": {"attributes": {"annotations": {"type": ["map", "string"], "optional": true}}}}
+                }}}}}
+              }
+            }
+          }
+        },
+        "kubernetes_manifest": {
+          "version": 0,
+          "block": {"attributes": {"manifest": {"type": "dynamic", "required": true}}}
+        }
+      }
+    },
+    "registry.terraform.io/hashicorp/other": {
+      "resource_schemas": {
+        "other_thing": {
+          "version": 0,
+          "block": {"attributes": {"tags": {"type": ["map", "string"], "optional": true}}}
+        }
+      }
+    }
+  }
+}
