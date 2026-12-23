@@ -51,21 +51,67 @@ type PluginSettings struct {
 // DefaultPluginSettings apply when the plugin block sets nothing.
 var DefaultPluginSettings = PluginSettings{OutsideBaseDir: OutsideSkip}
 
+// override returns s with the options that are set (non-empty) replaced.
+func (s PluginSettings) override(baseDir, outsideBaseDir string) (PluginSettings, error) {
+	if baseDir != "" {
+		s.BaseDir = baseDir
+	}
+	if outsideBaseDir != "" {
+		v, err := parseOutsideBaseDir(outsideBaseDir)
+		if err != nil {
+			return s, err
+		}
+		s.OutsideBaseDir = v
+	}
+	return s, nil
+}
+
+// UnresolvedPolicy is what a rule does with Unresolved entries (ADR-0001).
+type UnresolvedPolicy string
+
+const (
+	UnresolvedWarning UnresolvedPolicy = "warning"
+	UnresolvedError   UnresolvedPolicy = "error"
+	UnresolvedIgnore  UnresolvedPolicy = "ignore"
+)
+
+// Severity returns the severity Unresolved entries are reported at, and false if
+// they aren't reported.
+func (p UnresolvedPolicy) Severity() (tflint.Severity, bool) {
+	switch p {
+	case UnresolvedError:
+		return tflint.ERROR, true
+	case UnresolvedIgnore:
+		return 0, false
+	default:
+		return tflint.WARNING, true
+	}
+}
+
+func parseUnresolvedPolicy(s string) (UnresolvedPolicy, error) {
+	switch p := UnresolvedPolicy(s); p {
+	case "":
+		return UnresolvedWarning, nil
+	case UnresolvedWarning, UnresolvedError, UnresolvedIgnore:
+		return p, nil
+	default:
+		return "", fmt.Errorf(`"unresolved": must be %q, %q or %q, got %q`, UnresolvedWarning, UnresolvedIgnore, UnresolvedError, s)
+	}
+}
+
 // Settings is the validated configuration of one rule.
 type Settings struct {
 	// Required lists the Required Entries, sorted by key.
 	Required []Entry
 	// Severity is used for Violations.
 	Severity tflint.Severity
-	// Unresolved is the severity of Unresolved entries, unless IgnoreUnresolved (ADR-0001).
-	Unresolved       tflint.Severity
-	IgnoreUnresolved bool
+	// OnUnresolved is what happens to Unresolved entries.
+	OnUnresolved UnresolvedPolicy
 	// Exclude lists the Excluded Types, as configured. The rule validates them against
 	// its Supported Types.
 	Exclude []string
-	// BaseDir is relative to the Repo Root, or absolute. Empty means the Repo Root.
-	BaseDir        string
-	OutsideBaseDir OutsideBaseDir
+	// PluginSettings are the plugin-block options, overridden by the rule's own.
+	PluginSettings
 }
 
 // usesModuleDir reports whether any Required Entry uses {{ module_dir }}.
@@ -131,7 +177,7 @@ func parseConfig(raw ruleConfig, plugin PluginSettings) (*Settings, error) {
 	if len(raw.Required) == 0 {
 		return nil, fmt.Errorf(`"required" must contain at least one entry`)
 	}
-	s := &Settings{BaseDir: plugin.BaseDir, OutsideBaseDir: plugin.OutsideBaseDir}
+	s := &Settings{}
 	for key, expected := range raw.Required {
 		for _, m := range placeholderPattern.FindAllStringSubmatch(expected, -1) {
 			if name := m[1]; !supportedPlaceholders[name] {
@@ -149,38 +195,17 @@ func parseConfig(raw ruleConfig, plugin PluginSettings) (*Settings, error) {
 	s.Severity = sev
 	s.Exclude = raw.Exclude
 
-	switch raw.Unresolved {
-	case "", "warning":
-		s.Unresolved = tflint.WARNING
-	case "error":
-		s.Unresolved = tflint.ERROR
-	case "ignore":
-		s.IgnoreUnresolved = true
-	default:
-		return nil, fmt.Errorf(`"unresolved": must be "warning", "ignore" or "error", got %q`, raw.Unresolved)
+	if s.OnUnresolved, err = parseUnresolvedPolicy(raw.Unresolved); err != nil {
+		return nil, err
 	}
-
-	if raw.BaseDir != "" {
-		s.BaseDir = raw.BaseDir
-	}
-	if raw.OutsideBaseDir != "" {
-		if s.OutsideBaseDir, err = parseOutsideBaseDir(raw.OutsideBaseDir); err != nil {
-			return nil, err
-		}
+	if s.PluginSettings, err = plugin.override(raw.BaseDir, raw.OutsideBaseDir); err != nil {
+		return nil, err
 	}
 	return s, nil
 }
 
 func parsePluginConfig(raw pluginConfig) (PluginSettings, error) {
-	s := DefaultPluginSettings
-	s.BaseDir = raw.BaseDir
-	if raw.OutsideBaseDir != "" {
-		var err error
-		if s.OutsideBaseDir, err = parseOutsideBaseDir(raw.OutsideBaseDir); err != nil {
-			return s, err
-		}
-	}
-	return s, nil
+	return DefaultPluginSettings.override(raw.BaseDir, raw.OutsideBaseDir)
 }
 
 func parseOutsideBaseDir(s string) (OutsideBaseDir, error) {

@@ -86,11 +86,14 @@ func (r *Rule) Check(runner tflint.Runner) error {
 		}
 		for _, f := range Match(r.adapter.Kind(), required, md, resource.DefRange) {
 			var sev tflint.Severity
-			switch {
-			case f.Outcome == Violation:
+			switch f.Outcome {
+			case Violation:
 				sev = settings.Severity
-			case f.Outcome == Unresolved && !settings.IgnoreUnresolved:
-				sev = settings.Unresolved
+			case Unresolved:
+				var report bool
+				if sev, report = settings.OnUnresolved.Severity(); !report {
+					continue
+				}
 			default:
 				continue
 			}
