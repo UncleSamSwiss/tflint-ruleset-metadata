@@ -208,7 +208,7 @@ nix develop   # a shell with every tool on PATH
 
 With [direnv](https://direnv.net/) (and [nix-direnv](https://github.com/nix-community/nix-direnv)), run `direnv allow` once and the shell loads whenever you `cd` into the repo. On Windows, use WSL. Start agents such as `claude` inside the shell so that they get the same tools.
 
-The shell sets `GOTOOLCHAIN=local`, so Go never downloads another toolchain, and `CGO_ENABLED=0`, as it has no C compiler. Go stays on 1.26 (`go_1_26` in `flake.nix`): `golang.org/x/net` before v0.65.0, which the SDK's gRPC dependency pulls in, doesn't build with Go 1.27. Dependabot updates `flake.lock`; moving to the next NixOS release or Go version is an edit of `flake.nix`.
+The shell sets `GOTOOLCHAIN=local`, so Go never downloads another toolchain, and `CGO_ENABLED=0`, as it has no C compiler. The `go` line in `go.mod` is only the minimum Go version; `flake.nix` decides the Go actually used. It stays on Go 1.26 (`go_1_26`) for now: `golang.org/x/net` before v0.65.0, which the SDK's gRPC dependency pulls in, doesn't build with Go 1.27 ([#26](https://github.com/UncleSamSwiss/tflint-ruleset-metadata/issues/26) tracks the move). Dependabot updates `flake.lock`; moving to the next NixOS release or Go version is an edit of `flake.nix`.
 
 Inside the shell:
 

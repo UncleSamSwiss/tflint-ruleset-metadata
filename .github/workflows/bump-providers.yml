@@ -27,19 +27,14 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        # The dev shell of flake.nix: the same Go and terraform as build.yml's
-        # generated schemas job.
+        # The dev shell of flake.nix, set up by .github/actions/nix (a composite action
+        # can't set a job's default shell).
         shell: nix develop -c bash -eo pipefail {0}
     steps:
     - name: Checkout
       uses: actions/checkout@v7.0.1
-    - name: Install Nix
-      uses: nixbuild/nix-quick-install-action@v36
-    - name: Restore and save the Nix store
-      uses: nix-community/cache-nix-action@v7.0.2
-      with:
-        primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-        restore-prefixes-first-match: nix-${{ runner.os }}-
+    - name: Set up Nix
+      uses: ./.github/actions/nix
     - name: Bump the pins and regenerate the lists
       working-directory: schemas
       run: go run ./gen -bump -report "$RUNNER_TEMP/bump-report.md"
