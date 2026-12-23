@@ -76,7 +76,7 @@ func (a MetadataAdapter) Extract(runner tflint.Runner, resource *hclext.Block) (
 			continue
 		}
 		if attr, ok := b.Body.Attributes[a.field]; ok {
-			return core.ReadMap(runner, attr.Expr)
+			return core.ReadMapAt(runner, attr.Expr)
 		}
 	}
 	return core.Metadata{Missing: true}, nil

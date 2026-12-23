@@ -12,15 +12,9 @@ import (
 	"github.com/zclconf/go-cty/cty/convert"
 )
 
-// ReadMap reads a metadata map from an attribute expression. Adapters call it for
-// every map-valued metadata attribute (azurerm tags, kubernetes annotations/labels, ...).
-// It is ReadMapAt without a path.
-func ReadMap(runner tflint.Runner, expr hcl.Expression) (Metadata, error) {
-	return ReadMapAt(runner, expr)
-}
-
 // ReadMapAt reads the metadata map found at path inside the value of expr, e.g.
 // ReadMapAt(runner, manifest, "metadata", "annotations") for kubernetes_manifest.
+// Without a path it reads expr itself (azurerm tags, kubernetes metadata blocks).
 //
 // The evaluated value is used first. Where TFLint can't evaluate a part of it
 // (it's unknown without a plan), the literal fallback looks at the expression instead,

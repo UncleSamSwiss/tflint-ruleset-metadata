@@ -33,5 +33,5 @@ func (TagsAdapter) Extract(runner tflint.Runner, resource *hclext.Block) (core.M
 	if !ok {
 		return core.Metadata{Missing: true}, nil
 	}
-	return core.ReadMap(runner, attr.Expr)
+	return core.ReadMapAt(runner, attr.Expr)
 }
