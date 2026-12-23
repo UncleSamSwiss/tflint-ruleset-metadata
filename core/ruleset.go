@@ -11,7 +11,8 @@ import (
 const RuleSetName = "metadata"
 
 // RuleSet is the plugin's rule set. Besides the rules, it reads the plugin-block
-// options (base_dir, outside_base_dir) and shares them with every Rule.
+// options (base_dir, outside_base_dir, unseen_provider_defaults) and shares them
+// with every Rule.
 type RuleSet struct {
 	tflint.BuiltinRuleSet
 	plugin *PluginSettings
@@ -34,12 +35,12 @@ func NewRuleSet(version string, rules ...tflint.Rule) *RuleSet {
 
 // ConfigSchema is the schema of the plugin's own options in the plugin block.
 func (rs *RuleSet) ConfigSchema() *hclext.BodySchema {
-	return hclext.ImpliedBodySchema(&pluginConfig{})
+	return hclext.ImpliedBodySchema(&layeredConfig{})
 }
 
 // ApplyConfig reads the plugin's own options from the plugin block.
 func (rs *RuleSet) ApplyConfig(content *hclext.BodyContent) error {
-	var raw pluginConfig
+	var raw layeredConfig
 	if content != nil {
 		if diags := hclext.DecodeBody(content, nil, &raw); diags.HasErrors() {
 			return fmt.Errorf("plugin %q: %w", RuleSetName, diags)
