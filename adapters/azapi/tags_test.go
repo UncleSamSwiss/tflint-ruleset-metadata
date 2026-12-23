@@ -206,7 +206,13 @@ resource "azapi_resource" "rg" {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := rt.Run(t, azapi.NewTagsRule(), map[string]string{"main.tf": tc.main, ".tflint.hcl": projectConfig})
+			// A provider block without default_tags: these cases are about the
+			// resource's own tags (see defaults_test.go for Provider Defaults).
+			got, err := rt.Run(t, azapi.NewTagsRule(), map[string]string{
+				".tflint.hcl":  projectConfig,
+				"main.tf":      tc.main,
+				"providers.tf": `provider "azapi" {}`,
+			})
 			if err != nil {
 				t.Fatalf("unexpected error: %s", err)
 			}

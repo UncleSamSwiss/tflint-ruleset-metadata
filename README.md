@@ -180,7 +180,7 @@ Checks `tags` on `hashicorp/azurerm` resources. Types without a `tags` attribute
 
 ### metadata_azapi_tags
 
-Checks the tags of `Azure/azapi`'s `azapi_resource`, the only azapi resource with `tags`. They are read from the top-level `tags` argument or, if that isn't set, from `body.tags` (azapi rejects setting both). A resource that sets neither is reported at the resource, as `missing tags`.
+Checks the tags of `Azure/azapi`'s `azapi_resource`, the only azapi resource with `tags`. They are read from the top-level `tags` argument or, if that isn't set, from `body.tags` (azapi rejects setting both). The provider's `default_tags` count as [Provider Defaults](#provider-defaults), with azapi's whole-map precedence: the top-level `tags` win, then `body.tags`, then `default_tags`, and only the first one present is used. So a resource that sets any tags, even `tags = {}`, gets no defaults and is judged on its own tags alone, and a resource that sets none is judged on `default_tags` (empty `default_tags` count as none, as in azapi). A resource that sets no tags and gets no defaults is reported at the resource, as `missing tags`.
 
 Whether a resource is checked depends on its ARM Type, the `type` argument (`<namespace>/<type>@<api-version>`, such as `Microsoft.Resources/resourceGroups@2024-03-01`):
 
@@ -217,16 +217,16 @@ The first line of each file names the provider version it was generated from (pi
 
 ## Provider Defaults
 
-Some providers set metadata for every resource on the provider block: aws `default_tags { tags = { ... } }`. A rule for such a provider judges the metadata the resource will actually end up with ([ADR-0005](docs/adr/0005-provider-defaults-merged-into-resource-metadata.md)):
+Some providers set metadata for every resource on the provider block: aws `default_tags { tags = { ... } }`, azapi `default_tags = { ... }`. A rule for such a provider judges the metadata the resource will actually end up with ([ADR-0005](docs/adr/0005-provider-defaults-merged-into-resource-metadata.md)):
 
 - The provider block is the one named by the resource's `provider` argument (`provider = aws.west` uses the `aws` block with `alias = "west"`), or otherwise the unaliased `provider "aws"` block.
-- Only Supported Types that receive Provider Defaults get them (for aws, the types that also have the computed `tags_all`; listed in `schemas/aws_tags_defaults.txt`). Other Supported Types, such as `aws_inspector_resource_group`, are judged on their own `tags` only.
-- The resource's own entry wins over a default with the same key, so a wrong value on the resource is a Violation even if the default is right.
+- Only Supported Types that receive Provider Defaults get them (for aws, the types that also have the computed `tags_all`; listed in `schemas/aws_tags_defaults.txt`; for azapi, the ARM Types that can carry tags). Other Supported Types, such as `aws_inspector_resource_group`, are judged on their own `tags` only.
+- Precedence follows the provider. aws: the resource's own entry wins over a default with the same key, so a wrong value on the resource is a Violation even if the default is right. azapi: the resource's whole map wins, see [metadata_azapi_tags](#metadata_azapi_tags).
 - A wrong default is reported at the resource's `tags`, or at the resource if it has none, since the issue is about what that resource gets.
 - Unknown or partly unknown defaults (`default_tags { tags = var.tags }`) work like an unknown `merge()` argument (see [Unknown values](#unknown-values)): known defaults are still checked, and an absent key is Unresolved.
 - `ignore_tags` is not read.
 
-When the provider block isn't in the linted module, typically a child module linted with `--recursive`, the caller's defaults can't be seen. By default (`unseen_provider_defaults = "unresolved"`) an absent Required Entry is then Unresolved, with a message saying so. Entries the resource sets itself are still checked. Teams that never use Provider Defaults can set `unseen_provider_defaults = "none"` to make them Violations again.
+When the provider block isn't in the linted module, typically a child module linted with `--recursive`, the caller's defaults can't be seen. By default (`unseen_provider_defaults = "unresolved"`) an absent Required Entry is then Unresolved, with a message saying so. Entries the resource sets itself are still checked (an azapi resource that sets any tags doesn't use the defaults, so it is judged on its own tags alone). Teams that never use Provider Defaults can set `unseen_provider_defaults = "none"` to make them Violations again.
 
 ## Unknown values
 
