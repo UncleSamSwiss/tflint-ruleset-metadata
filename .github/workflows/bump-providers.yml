@@ -25,19 +25,21 @@ concurrency:
 jobs:
   bump:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # The dev shell of flake.nix: the same Go and terraform as build.yml's
+        # generated schemas job.
+        shell: nix develop -c bash -eo pipefail {0}
     steps:
     - name: Checkout
       uses: actions/checkout@v7.0.1
-    - name: Set up Go
-      uses: actions/setup-go@v7.1.0
+    - name: Install Nix
+      uses: nixbuild/nix-quick-install-action@v36
+    - name: Restore and save the Nix store
+      uses: nix-community/cache-nix-action@v7.0.2
       with:
-        go-version-file: go.mod
-    - name: Set up Terraform
-      uses: hashicorp/setup-terraform@v4.0.1
-      with:
-        terraform_version: '1.17.3'
-        # The wrapper would mix its own output into `terraform providers schema -json`.
-        terraform_wrapper: false
+        primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+        restore-prefixes-first-match: nix-${{ runner.os }}-
     - name: Bump the pins and regenerate the lists
       working-directory: schemas
       run: go run ./gen -bump -report "$RUNNER_TEMP/bump-report.md"

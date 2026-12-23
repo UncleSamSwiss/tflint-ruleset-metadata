@@ -2,8 +2,6 @@ module github.com/UncleSamSwiss/tflint-ruleset-metadata
 
 go 1.25.0
 
-toolchain go1.25.5
-
 require (
 	github.com/hashicorp/go-version v1.9.0
 	github.com/hashicorp/hcl/v2 v2.26.0

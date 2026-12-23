@@ -21,21 +21,25 @@ permissions:
 jobs:
   goreleaser:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        # The dev shell of flake.nix: the same Go and GoReleaser as build.yml's
+        # release-snapshot job.
+        shell: nix develop -c bash -eo pipefail {0}
     steps:
     - name: Checkout
       uses: actions/checkout@v7.0.1
       with:
         fetch-depth: 0
-    - name: Set up Go
-      uses: actions/setup-go@v7.1.0
+    - name: Install Nix
+      uses: nixbuild/nix-quick-install-action@v36
+    - name: Restore and save the Nix store
+      uses: nix-community/cache-nix-action@v7.0.2
       with:
-        # Same source as CI: the toolchain directive in go.mod.
-        go-version-file: go.mod
+        primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+        restore-prefixes-first-match: nix-${{ runner.os }}-
     - name: Run GoReleaser
-      uses: goreleaser/goreleaser-action@v7.3.0
-      with:
-        version: '~> v2'
-        args: release --clean
+      run: goreleaser release --clean
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     - name: Check release layout

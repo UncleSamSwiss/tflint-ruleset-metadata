@@ -2,7 +2,7 @@
 # tflint-ruleset-metadata_<os>_<arch>.zip (holding only the binary) and checksums.txt.
 # checksums.txt is signed with a GitHub artifact attestation in the release workflow,
 # not with PGP (docs/adr/0004-release-signing-with-artifact-attestations.md).
-# Check the output locally as described in docs/RELEASING.md (step 2: set GOTOOLCHAIN first).
+# Check the output locally as described in docs/RELEASING.md (step 2, inside the dev shell).
 version: 2
 env:
   - CGO_ENABLED=0
