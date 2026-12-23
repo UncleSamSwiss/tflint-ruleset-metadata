@@ -210,6 +210,8 @@ make install  # build and copy into ~/.tflint.d/plugins
 go generate ./schemas  # regenerate the Supported Types lists (needs terraform)
 ```
 
+The `main` ruleset requires the `build` checks (`ubuntu-latest`, `windows-latest`, `release-snapshot`, `generated schemas`) before a PR can merge; admins can bypass it. Bot PRs merge on their own through GitHub's auto-merge: `.github/workflows/automerge.yml` turns it on for Dependabot PRs, and `scripts/open-bump-pr.sh` for the `bot/bump-providers` PR. PRs that change `.github/workflows/` (the github-actions updates) can only be merged with an `AUTOMERGE_TOKEN` secret: a fine-grained token with Contents, Pull requests and Workflows write access to this repo, added as both an Actions and a Dependabot secret. Without it, those PRs stay open for a manual merge.
+
 ### Supported Type lists
 
 The lists in `schemas/` are generated from the provider versions pinned in `schemas/gen/versions.txt` (needs `terraform` on PATH):
@@ -220,7 +222,7 @@ go generate ./schemas                                  # regenerate for the pinn
 scripts/open-bump-pr_test.sh                           # tests for the PR step of the scheduled bump
 ```
 
-The `bump providers` workflow does the bump every Monday (or on demand via *Run workflow*) and opens or updates a PR on `bot/bump-providers` that lists the added and removed types. Nothing happens when every pin is already the latest version. PRs opened by a workflow don't trigger other workflows, so it dispatches the `build` workflow on the PR branch itself; its checks show on the PR.
+The `bump providers` workflow does the bump every Monday (or on demand via *Run workflow*) and opens or updates a PR on `bot/bump-providers` that lists the added and removed types. Nothing happens when every pin is already the latest version. PRs opened by a workflow don't trigger other workflows, so it dispatches the `build` workflow on the PR branch itself; its checks show on the PR, and the PR merges once they pass.
 
 One-time setup: enable *Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests*, otherwise the workflow can't open the PR.
 

@@ -2,8 +2,9 @@ name: bump providers
 
 # Keeps the Supported Type lists current: raises the provider pins in
 # schemas/gen/versions.txt to the latest registry versions, regenerates the lists and
-# opens (or updates) a PR that shows the added and removed types. No PR when every pin
-# is already the latest version.
+# opens (or updates) a PR that shows the added and removed types, with auto-merge on:
+# GitHub merges it once the required checks pass. No PR when every pin is already the
+# latest version.
 #
 # Repository setting required: Settings > Actions > General > Workflow permissions >
 # "Allow GitHub Actions to create and approve pull requests".
