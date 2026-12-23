@@ -138,7 +138,7 @@ func (r *resolver) resolve(n *node) error {
 	if n.expr == nil {
 		return nil
 	}
-	val, err := r.eval(n.expr)
+	val, err := Evaluate(r.runner, n.expr)
 	if err != nil {
 		return err
 	}
@@ -154,10 +154,12 @@ func (r *resolver) resolve(n *node) error {
 	return nil
 }
 
-// eval evaluates expr; values that can't be evaluated statically are unknown.
-func (r *resolver) eval(expr hcl.Expression) (cty.Value, error) {
+// Evaluate evaluates expr the way metadata is read: a value TFLint can't determine
+// statically (unknown, unevaluable, or sensitive) is cty.DynamicVal, and a null
+// value is a null cty.Value. Other errors are returned.
+func Evaluate(runner tflint.Runner, expr hcl.Expression) (cty.Value, error) {
 	var val cty.Value
-	err := r.runner.EvaluateExpr(expr, &val, nil)
+	err := runner.EvaluateExpr(expr, &val, nil)
 	switch {
 	case err == nil:
 		return val, nil
@@ -298,7 +300,7 @@ func (r *resolver) literalMap(n *node, pairs []hcl.KeyValuePair) (*mapView, erro
 		k, diags := p.Key.Value(nil)
 		if diags.HasErrors() {
 			var err error
-			if k, err = r.eval(p.Key); err != nil {
+			if k, err = Evaluate(r.runner, p.Key); err != nil {
 				return nil, err
 			}
 		}

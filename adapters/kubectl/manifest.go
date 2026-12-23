@@ -13,6 +13,8 @@ import (
 	"github.com/hashicorp/hcl/v2/hclsyntax"
 	"github.com/terraform-linters/tflint-plugin-sdk/hclext"
 	"github.com/terraform-linters/tflint-plugin-sdk/tflint"
+	"github.com/zclconf/go-cty/cty"
+	"github.com/zclconf/go-cty/cty/convert"
 	"gopkg.in/yaml.v3"
 
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/core"
@@ -73,18 +75,20 @@ func (a ManifestAdapter) Extract(runner tflint.Runner, resource *hclext.Block) (
 			return core.ReadMapAt(runner, call.Arguments[0], "metadata", a.field)
 		}
 	}
-	var body string
-	err := runner.EvaluateExpr(attr.Expr, &body, nil)
+	val, err := core.Evaluate(runner, attr.Expr)
 	switch {
-	case err == nil:
-		return a.fromYAML(body, attr.Expr.Range())
-	case errors.Is(err, tflint.ErrUnknownValue), errors.Is(err, tflint.ErrUnevaluable), errors.Is(err, tflint.ErrSensitive):
-		return core.Metadata{Incomplete: true, Range: attr.Expr.Range()}, nil
-	case errors.Is(err, tflint.ErrNullValue):
-		return core.Metadata{Missing: true}, nil
-	default:
+	case err != nil:
 		return core.Metadata{}, err
+	case !val.IsWhollyKnown():
+		return core.Metadata{Incomplete: true, Range: attr.Expr.Range()}, nil
+	case val.IsNull():
+		return core.Metadata{Missing: true}, nil
 	}
+	body, err := convert.Convert(val, cty.String)
+	if err != nil {
+		return core.Metadata{}, fmt.Errorf("%s: yaml_body: %w", attr.Expr.Range(), err)
+	}
+	return a.fromYAML(body.AsString(), attr.Expr.Range())
 }
 
 // fromYAML reads the metadata from a known yaml_body. Every entry is reported at rng.
