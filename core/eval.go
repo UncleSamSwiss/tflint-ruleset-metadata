@@ -43,6 +43,8 @@ func ReadMapAt(runner tflint.Runner, expr hcl.Expression, path ...string) (Metad
 	n := &node{expr: expr, rng: expr.Range()}
 	md := Metadata{Range: expr.Range(), Entries: map[string]Value{}}
 
+	// An open level makes everything below it Incomplete: an unknown part, e.g. a
+	// later merge() argument, could replace the whole child (merge() is shallow).
 	for _, key := range path {
 		m, err := r.asMap(n)
 		if err != nil {
@@ -55,9 +57,9 @@ func ReadMapAt(runner tflint.Runner, expr hcl.Expression, path ...string) (Metad
 		case !m.isMap:
 			return md, fmt.Errorf("%s: expected a map at %q, got %s", n.rng, key, n.val.Type().FriendlyName())
 		}
+		md.Incomplete = md.Incomplete || m.open
 		child, ok := m.fields[key]
 		if !ok {
-			md.Incomplete = m.open
 			return md, nil
 		}
 		n = child
@@ -75,7 +77,7 @@ func ReadMapAt(runner tflint.Runner, expr hcl.Expression, path ...string) (Metad
 	case !m.isMap:
 		return md, fmt.Errorf("%s: expected a map, got %s", n.rng, n.val.Type().FriendlyName())
 	}
-	md.Incomplete = m.open
+	md.Incomplete = md.Incomplete || m.open
 	for key, child := range m.fields {
 		v, err := r.asString(child)
 		if err != nil {

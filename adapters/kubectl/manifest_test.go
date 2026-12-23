@@ -226,6 +226,20 @@ resource "kubectl_manifest" "cm" {
 			},
 		},
 		{
+			name:   "yamlencode, unknown merge argument could replace the field",
+			config: `required = { "example.com/project" = "MyProject", "example.com/owner" = "*" }`,
+			main: `
+variable "extra" {}
+resource "kubectl_manifest" "cm" {
+  yaml_body = yamlencode({
+    metadata = merge({ {{field}} = { "example.com/project" = "MyProject" } }, var.extra)
+  })
+}`,
+			want: []issue{
+				unresolved(`unresolved required {{kind}} "example.com/owner" (any value): metadata.{{field}} are not fully known without a plan`, 5, 38, 77),
+			},
+		},
+		{
 			name:   "unknown yaml_body that isn't yamlencode",
 			config: projectConfig,
 			main: `

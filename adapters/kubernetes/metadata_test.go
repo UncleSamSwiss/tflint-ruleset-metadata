@@ -324,9 +324,9 @@ resource "kubernetes_manifest" "unresolved" {
 			want: []want{
 				{false, `KIND "project" is "wrong", expected "MyProject"`, 17, 53, 60},
 				{false, `missing required KIND "owner" (any value)`, 17, 21, 63},
-				// ADR-0002: a known map followed by an unknown merge() argument is
-				// trusted, even though the argument could replace it.
-				{false, `missing required KIND "owner" (any value)`, 23, 50, 62},
+				// ADR-0002: var.extra could replace FIELD (merge() is shallow), so the
+				// absent key is Unresolved; the known, correct "project" passes.
+				{true, `unresolved required KIND "owner" (any value): metadata.FIELD are not fully known without a plan`, 23, 50, 62},
 				// Only the unknown argument could supply the attribute.
 				{true, `unresolved required KIND "owner" (any value): metadata.FIELD are not fully known without a plan`, 28, 16, 48},
 				{true, `unresolved required KIND "project" = "MyProject": metadata.FIELD are not fully known without a plan`, 28, 16, 48},
