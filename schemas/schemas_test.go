@@ -87,6 +87,23 @@ func TestKubernetesListsContainTypesWithMetadataAndKubernetesManifest(t *testing
 	}
 }
 
+func TestAzapiTagsIsAzapiResourceOnly(t *testing.T) {
+	if got := schemas.Types(schemas.AzapiTags); len(got) != 1 || got[0] != "azapi_resource" {
+		t.Errorf("want only azapi_resource, got %v", got)
+	}
+}
+
+func TestAzapiARMTypesAreLowercaseTypesWithAnAPIVersion(t *testing.T) {
+	for _, name := range []string{schemas.AzapiARMTypes, schemas.AzapiARMNewest} {
+		for _, armType := range schemas.Types(name) {
+			typ, apiVersion, ok := strings.Cut(armType, "@")
+			if !ok || typ == "" || apiVersion == "" || strings.ToLower(armType) != armType {
+				t.Errorf("%s: %q is not a lowercase namespace/type@api-version", name, armType)
+			}
+		}
+	}
+}
+
 func TestAzurermTagsContainsTypesWithTags(t *testing.T) {
 	got := set(schemas.Types(schemas.AzurermTags))
 	for _, typ := range []string{

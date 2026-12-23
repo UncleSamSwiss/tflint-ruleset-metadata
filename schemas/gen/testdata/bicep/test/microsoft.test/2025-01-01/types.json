@@ -1,0 +1,13 @@
+[
+  {"$type": "StringType"},
+  {"$type": "ObjectType", "name": "TrackedResourceTags", "properties": {}, "additionalProperties": {"$ref": "#/0"}},
+  {"$type": "ObjectType", "name": "Microsoft.Test/Widgets", "properties": {
+    "name": {"type": {"$ref": "#/0"}, "flags": 9}}},
+  {"$type": "ResourceType", "name": "Microsoft.Test/Widgets@2025-01-01", "body": {"$ref": "#/2"}, "readableScopes": 8, "writableScopes": 8},
+  {"$type": "ObjectType", "name": "Microsoft.Test/Gadgets", "properties": {
+    "name": {"type": {"$ref": "#/0"}, "flags": 9},
+    "tags": {"type": {"$ref": "#/1"}, "flags": 0}}},
+  {"$type": "ResourceType", "name": "Microsoft.Test/Gadgets@2025-01-01", "body": {"$ref": "#/4"}, "readableScopes": 8, "writableScopes": 8},
+  {"$type": "StringLiteralType", "value": "default"},
+  {"$type": "ResourceType", "name": "Microsoft.Test/settings@2025-01-01", "body": {"$ref": "#/0"}, "readableScopes": 4, "writableScopes": 4}
+]

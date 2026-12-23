@@ -131,6 +131,29 @@
         }
       }
     },
+    "registry.terraform.io/azure/azapi": {
+      "resource_schemas": {
+        "azapi_resource": {
+          "version": 2,
+          "block": {
+            "attributes": {
+              "type": {"type": "string", "required": true},
+              "body": {"type": "dynamic", "optional": true, "computed": true},
+              "tags": {"type": ["map", "string"], "optional": true, "computed": true}
+            }
+          }
+        },
+        "azapi_update_resource": {
+          "version": 2,
+          "block": {
+            "attributes": {
+              "type": {"type": "string", "required": true},
+              "body": {"type": "dynamic", "optional": true, "computed": true}
+            }
+          }
+        }
+      }
+    },
     "registry.terraform.io/hashicorp/other": {
       "resource_schemas": {
         "other_thing": {

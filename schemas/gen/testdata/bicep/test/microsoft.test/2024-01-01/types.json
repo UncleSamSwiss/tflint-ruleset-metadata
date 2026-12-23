@@ -1,0 +1,27 @@
+[
+  {"$type": "StringType"},
+  {"$type": "ObjectType", "name": "TrackedResourceTags", "properties": {}, "additionalProperties": {"$ref": "#/0"}},
+  {"$type": "ObjectType", "name": "Microsoft.Test/widgets", "properties": {
+    "name": {"type": {"$ref": "#/0"}, "flags": 9},
+    "tags": {"type": {"$ref": "#/1"}, "flags": 0}}},
+  {"$type": "ResourceType", "name": "Microsoft.Test/widgets@2024-01-01", "body": {"$ref": "#/2"}, "readableScopes": 8, "writableScopes": 8},
+  {"$type": "ObjectType", "name": "Microsoft.Test/widgets/parts", "properties": {
+    "name": {"type": {"$ref": "#/0"}, "flags": 9},
+    "properties": {"type": {"$ref": "#/0"}, "flags": 0}}},
+  {"$type": "ResourceType", "name": "Microsoft.Test/widgets/parts@2024-01-01", "body": {"$ref": "#/4"}, "readableScopes": 8, "writableScopes": 8},
+  {"$type": "ObjectType", "name": "Microsoft.Test/gadgets", "properties": {
+    "name": {"type": {"$ref": "#/0"}, "flags": 9},
+    "tags": {"type": {"$ref": "#/1"}, "flags": 10}}},
+  {"$type": "ResourceType", "name": "Microsoft.Test/gadgets@2024-01-01", "body": {"$ref": "#/6"}, "readableScopes": 8, "writableScopes": 8},
+  {"$type": "ResourceType", "name": "Microsoft.Test/readers@2024-01-01", "body": {"$ref": "#/2"}, "readableScopes": 8, "writableScopes": 0},
+  {"$type": "DiscriminatedObjectType", "name": "Microsoft.Test/rules", "discriminator": "kind", "baseProperties": {
+    "name": {"type": {"$ref": "#/0"}, "flags": 9},
+    "tags": {"type": {"$ref": "#/1"}, "flags": 0}}, "elements": {"Custom": {"$ref": "#/4"}}},
+  {"$type": "ResourceType", "name": "Microsoft.Test/rules@2024-01-01", "body": {"$ref": "#/9"}, "readableScopes": 8, "writableScopes": 8},
+  {"$type": "DiscriminatedObjectType", "name": "Microsoft.Test/policies", "discriminator": "kind", "baseProperties": {
+    "name": {"type": {"$ref": "#/0"}, "flags": 9}}, "elements": {"Tagged": {"$ref": "#/12"}}},
+  {"$type": "ObjectType", "name": "Tagged", "properties": {
+    "kind": {"type": {"$ref": "#/0"}, "flags": 1},
+    "tags": {"type": {"$ref": "#/1"}, "flags": 0}}},
+  {"$type": "ResourceType", "name": "Microsoft.Test/policies@2024-01-01", "body": {"$ref": "#/11"}, "readableScopes": 8, "writableScopes": 8}
+]

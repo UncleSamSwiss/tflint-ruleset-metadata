@@ -30,6 +30,15 @@ const (
 	// KubernetesLabels: the kubernetes resource types whose top-level `metadata`
 	// block has `labels`, plus kubernetes_manifest.
 	KubernetesLabels = "kubernetes_labels"
+	// AzapiTags: the azapi resource types with a top-level `tags` attribute
+	// (azapi_resource).
+	AzapiTags = "azapi_tags"
+	// AzapiARMTypes: the ARM Types (lowercase namespace/type@api-version) that can
+	// carry tags, from azapi's bicep-types data.
+	AzapiARMTypes = "azapi_arm_types"
+	// AzapiARMNewest: the newest api-version azapi knows of each type in
+	// AzapiARMTypes, with or without tags, as lowercase namespace/type@api-version.
+	AzapiARMNewest = "azapi_arm_newest"
 )
 
 // Types returns the resource types of the list NAME.txt. It panics if there is no

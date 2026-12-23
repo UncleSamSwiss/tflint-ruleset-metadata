@@ -40,6 +40,10 @@ type Kind struct {
 
 // Metadata is what an Adapter extracts from one resource.
 type Metadata struct {
+	// Skip is true when this resource can't carry the Metadata Kind although its
+	// resource type is Supported, e.g. an azapi_resource whose ARM Type has no tags.
+	// The resource is then not checked.
+	Skip bool
 	// Missing is true when the resource has no metadata attribute/block at all.
 	// Every Required Entry is then a Violation, reported at the resource.
 	Missing bool

@@ -149,14 +149,32 @@ func Report(changes []Change, before, after map[string][]byte) string {
 
 	files := make([]string, 0, len(after))
 	for name := range after {
-		files = append(files, name)
+		// The ARM Type lists get their own section; the newest api-versions are
+		// derived from the ARM Types.
+		if name != armTypesFile && name != armNewestFile {
+			files = append(files, name)
+		}
 	}
 	sort.Strings(files)
+	anyRemoved := reportLists(&b, files, before, after)
+	if _, ok := after[armTypesFile]; ok {
+		b.WriteString("## ARM Types\n\nARM Types (type@api-version) that can carry tags, for metadata_azapi_tags.\n\n")
+		anyRemoved = reportLists(&b, []string{armTypesFile}, before, after) || anyRemoved
+	}
+	if anyRemoved {
+		b.WriteString(removedTypesNote)
+	}
+	return b.String()
+}
+
+// reportLists writes the added and removed lines of each generated list in files, and
+// reports whether any was removed.
+func reportLists(b *strings.Builder, files []string, before, after map[string][]byte) bool {
 	anyRemoved := false
 	for _, name := range files {
 		old, cur := listTypes(before[name]), listTypes(after[name])
 		added, removed := difference(cur, old), difference(old, cur)
-		fmt.Fprintf(&b, "### %s\n\n", name)
+		fmt.Fprintf(b, "### %s\n\n", name)
 		if len(added) == 0 && len(removed) == 0 {
 			b.WriteString("No change.\n\n")
 		}
@@ -167,18 +185,15 @@ func Report(changes []Change, before, after map[string][]byte) string {
 			if len(section.types) == 0 {
 				continue
 			}
-			fmt.Fprintf(&b, "%s (%d):\n\n", section.title, len(section.types))
+			fmt.Fprintf(b, "%s (%d):\n\n", section.title, len(section.types))
 			for _, t := range section.types {
-				fmt.Fprintf(&b, "- `%s`\n", t)
+				fmt.Fprintf(b, "- `%s`\n", t)
 			}
 			b.WriteString("\n")
 		}
 		anyRemoved = anyRemoved || len(removed) > 0
 	}
-	if anyRemoved {
-		b.WriteString(removedTypesNote)
-	}
-	return b.String()
+	return anyRemoved
 }
 
 // listTypes returns the resource types of a generated list, as a set.

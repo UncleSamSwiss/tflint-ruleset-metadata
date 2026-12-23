@@ -1,8 +1,8 @@
 # tflint-ruleset-metadata
 
-A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys **and values** on Terraform resources: Azure tags, and Kubernetes annotations and labels. An expected value can be a fixed string, `*` (any value), or `{{ module_dir }}`, the directory of the module being linted.
+A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys **and values** on Terraform resources: Azure tags (azurerm and azapi), and Kubernetes annotations and labels. An expected value can be a fixed string, `*` (any value), or `{{ module_dir }}`, the directory of the module being linted.
 
-Supported providers: `hashicorp/azurerm`, `hashicorp/kubernetes`, and kubectl (`alekc/kubectl` and `gavinbunney/kubectl`). Terms such as Required Entry, Violation and Unresolved are defined in [GLOSSARY.md](GLOSSARY.md); design decisions are recorded in [docs/adr/](docs/adr).
+Supported providers: `hashicorp/azurerm`, `Azure/azapi`, `hashicorp/kubernetes`, and kubectl (`alekc/kubectl` and `gavinbunney/kubectl`). Terms such as Required Entry, Violation and Unresolved are defined in [GLOSSARY.md](GLOSSARY.md); design decisions are recorded in [docs/adr/](docs/adr).
 
 ## Installation
 
@@ -29,7 +29,7 @@ tflint --recursive --config="$PWD/.tflint.hcl"
 
 ## Example configuration
 
-A complete `.tflint.hcl` that enables all five rules. Copy it, then change the Required Entries to your own:
+A complete `.tflint.hcl` that enables all six rules. Copy it, then change the Required Entries to your own:
 
 ```hcl
 plugin "metadata" {
@@ -54,6 +54,11 @@ rule "metadata_azurerm_tags" {
   exclude    = ["azurerm_resource_group"] # Supported Types to skip
   severity   = "error"                    # for Violations: error (default) | warning | notice
   unresolved = "warning"                  # for Unresolved entries: warning (default) | ignore | error
+}
+
+rule "metadata_azapi_tags" {
+  enabled  = true
+  required = { project = "MyProject" }
 }
 
 rule "metadata_kubernetes_annotations" {
@@ -101,6 +106,7 @@ If `{{ module_dir }}` is used, `base_dir` is relative (or unset) and no `.git` i
 | Rule | Checks | Where the metadata is read |
 |---|---|---|
 | `metadata_azurerm_tags` | `azurerm_*` resource types with a top-level `tags` attribute | `tags = { ... }` |
+| `metadata_azapi_tags` | `azapi_resource`, when its ARM Type can carry tags | `tags = { ... }`; `body = { tags = { ... } }` |
 | `metadata_kubernetes_annotations` | `kubernetes_*` resource types whose top-level `metadata` block has `annotations`, and `kubernetes_manifest` | `metadata { annotations = { ... } }`; `manifest.metadata.annotations` |
 | `metadata_kubernetes_labels` | `kubernetes_*` resource types whose top-level `metadata` block has `labels`, and `kubernetes_manifest` | `metadata { labels = { ... } }`; `manifest.metadata.labels` |
 | `metadata_kubectl_annotations` | `kubectl_manifest` (`alekc/kubectl` and `gavinbunney/kubectl`) | `metadata.annotations` in `yaml_body` |
@@ -152,6 +158,18 @@ For Kubernetes and kubectl the messages say `annotation` / `label` and `metadata
 
 Checks `tags` on `hashicorp/azurerm` resources. Types without a `tags` attribute in the provider schema, such as `azurerm_role_assignment` or `azurerm_storage_container`, are not checked.
 
+### metadata_azapi_tags
+
+Checks the tags of `Azure/azapi`'s `azapi_resource`, the only azapi resource with `tags`. They are read from the top-level `tags` argument or, if that isn't set, from `body.tags` (azapi rejects setting both). A resource that sets neither is reported at the resource, as `missing tags`.
+
+Whether a resource is checked depends on its ARM Type, the `type` argument (`<namespace>/<type>@<api-version>`, such as `Microsoft.Resources/resourceGroups@2024-03-01`):
+
+- An ARM Type that can carry tags is checked. The plugin embeds the list of these, generated from azapi's own schema (its bicep-types data) at the pinned azapi version: a type@api-version is in it when its resource body has a writable top-level `tags` property, or a discriminated body has one in its base properties, and it has writable scopes.
+- An ARM Type that can't carry tags, such as `Microsoft.Network/virtualNetworks/subnets`, is skipped. Tag support is decided per api-version: `Microsoft.Insights/diagnosticSettings@2016-09-01` can carry tags, `@2021-05-01-preview` can't.
+- ARM Types are compared ignoring case, as azapi does.
+- An api-version newer than every api-version azapi knows of the type (newer than the plugin's data) is judged by the newest known api-version of that type. An unknown type, or an older api-version that isn't known, is skipped.
+- A `type` that isn't known without a plan (for example `type = var.type` in a wrapper module): tags the resource sets are checked as usual; if it sets none, every Required Entry is Unresolved, as the ARM Type may not carry tags at all.
+
 ### metadata_kubernetes_annotations, metadata_kubernetes_labels
 
 Check `hashicorp/kubernetes` resources. For regular resources the metadata is read from the top-level `metadata { annotations = ... }` (or `labels`) block; a missing `metadata` block or a block without the attribute is reported at the resource. For `kubernetes_manifest` it is read from `manifest.metadata.annotations` (or `labels`), including through `merge()` or locals at each level. A level that is known not to be a map, such as `metadata = "x"`, is one Violation at that value.
@@ -171,6 +189,7 @@ Check `metadata.annotations` / `metadata.labels` in the `yaml_body` of `kubectl_
 The plugin only checks resource types that can carry the Metadata Kind: a missing `tags` attribute could mean "forgotten" or "this type has no tags", and a linter can't tell which from the code. Instead of hand-written exempt lists, the lists are generated from the provider schemas (`terraform providers schema -json`) by [`schemas/gen`](schemas/gen) and embedded in the binary:
 
 - [`schemas/azurerm_tags.txt`](schemas/azurerm_tags.txt), from `hashicorp/azurerm`
+- [`schemas/azapi_tags.txt`](schemas/azapi_tags.txt), from `Azure/azapi`; and the ARM Types that can carry tags, [`schemas/azapi_arm_types.txt`](schemas/azapi_arm_types.txt), with the newest api-version of each type in [`schemas/azapi_arm_newest.txt`](schemas/azapi_arm_newest.txt), from azapi's bicep-types data
 - [`schemas/kubernetes_annotations.txt`](schemas/kubernetes_annotations.txt) and [`schemas/kubernetes_labels.txt`](schemas/kubernetes_labels.txt), from `hashicorp/kubernetes`, plus `kubernetes_manifest`
 
 The first line of each file names the provider version it was generated from (pinned in [`schemas/gen/versions.txt`](schemas/gen/versions.txt)). A weekly job raises the pins to the latest provider versions and regenerates the lists; resource types added in later provider versions are checked from the next plugin release on. Use `exclude` for Supported Types you don't want checked.
@@ -207,7 +226,7 @@ make test     # unit tests, plus end-to-end tests if tflint is on PATH
 make e2e      # end-to-end tests only (e2e/, harness in internal/e2etest); requires tflint
 make build
 make install  # build and copy into ~/.tflint.d/plugins
-go generate ./schemas  # regenerate the Supported Types lists (needs terraform)
+go generate ./schemas  # regenerate the Supported Types lists (needs terraform and network access)
 ```
 
 The `main` ruleset requires the `build` checks (`ubuntu-latest`, `windows-latest`, `release-snapshot`, `generated schemas`) before a PR can merge; admins can bypass it. Bot PRs merge on their own through GitHub's auto-merge: `.github/workflows/automerge.yml` turns it on for Dependabot PRs, and `scripts/open-bump-pr.sh` for the `bot/bump-providers` PR. PRs that change `.github/workflows/` (the github-actions updates) also need the `AUTOMERGE_TOKEN` secret (see [Secrets](#secrets)).
@@ -221,6 +240,8 @@ go generate ./schemas                                  # regenerate for the pinn
 (cd schemas && go run ./gen -bump -report /tmp/r.md)   # raise the pins to the latest registry versions, regenerate, summarize
 scripts/open-bump-pr_test.sh                           # tests for the PR step of the scheduled bump
 ```
+
+The ARM Type lists come from the bicep-types data that azapi embeds (`internal/azure/generated` in its repository, about 400 MB). The generator streams the source tarball of the pinned azapi release tag from GitHub (about 45 MB) and keeps only the lists; `-bicep <dir>` reads a local copy of that directory instead.
 
 The `bump providers` workflow does the bump every Monday (or on demand via *Run workflow*) and opens or updates a PR on `bot/bump-providers` that lists the added and removed types. Nothing happens when every pin is already the latest version. PRs opened by a workflow don't trigger other workflows, so it dispatches the `build` workflow on the PR branch itself; its checks show on the PR, and the PR merges once they pass.
 

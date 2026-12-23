@@ -27,8 +27,12 @@ type Finding struct {
 // Match judges each Required Entry on its own against md (ADR-0002).
 // resourceRange is where entries are reported when the metadata is missing entirely.
 // Keys and values are compared case-sensitively (ADR-0003). Metadata that is
-// Invalid gives a single Violation instead, which has no Entry.
+// Invalid gives a single Violation instead, which has no Entry. Metadata to Skip
+// gives no findings.
 func Match(kind Kind, required []Entry, md Metadata, resourceRange hcl.Range) []Finding {
+	if md.Skip {
+		return nil
+	}
 	if md.Invalid != "" {
 		return []Finding{{Outcome: Violation, Message: md.Invalid, Range: md.Range}}
 	}
