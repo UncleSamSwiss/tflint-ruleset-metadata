@@ -60,11 +60,19 @@ func (r *Rule) Check(runner tflint.Runner) error {
 	// One request for all resources. ExpandModeNone reports count/for_each resources
 	// once per block instead of once per instance. Only `resource` blocks of the
 	// module itself are returned: data sources and module calls are not checked.
+	schema := r.adapter.Schema()
+	var defaults *providerDefaults
+	if da, ok := r.adapter.(DefaultsAdapter); ok {
+		schema = withProviderArgument(schema)
+		if defaults, err = newProviderDefaults(runner, da.ProviderDefaults(), settings.UnseenProviderDefaults); err != nil {
+			return err
+		}
+	}
 	content, err := runner.GetModuleContent(&hclext.BodySchema{
 		Blocks: []hclext.BlockSchema{{
 			Type:       "resource",
 			LabelNames: []string{"type", "name"},
-			Body:       r.adapter.Schema(),
+			Body:       schema,
 		}},
 	}, &tflint.GetModuleContentOption{ExpandMode: tflint.ExpandModeNone})
 	if err != nil {
@@ -83,6 +91,11 @@ func (r *Rule) Check(runner tflint.Runner) error {
 		md, err := r.adapter.Extract(runner, resource)
 		if err != nil {
 			return err
+		}
+		if defaults != nil {
+			if md, err = defaults.apply(resource, md); err != nil {
+				return err
+			}
 		}
 		for _, f := range Match(r.adapter.Kind(), required, md, resource.DefRange) {
 			var sev tflint.Severity

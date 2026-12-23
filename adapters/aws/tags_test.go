@@ -45,9 +45,12 @@ func runCases(t *testing.T, rule func() *core.Rule, cases []testCase) {
 	t.Helper()
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
+			// A provider block without default_tags: these cases are about the
+			// resource's own tags (see defaults_test.go for Provider Defaults).
 			got, err := rt.Run(t, rule(), map[string]string{
-				".tflint.hcl": tc.config,
-				"main.tf":     tc.main,
+				".tflint.hcl":  tc.config,
+				"main.tf":      tc.main,
+				"providers.tf": `provider "aws" {}`,
 			})
 			if err != nil {
 				t.Fatalf("unexpected error: %s", err)

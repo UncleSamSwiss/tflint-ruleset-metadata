@@ -24,6 +24,9 @@ var lists embed.FS
 const (
 	// AwsTags: the aws resource types with a top-level `tags` map attribute.
 	AwsTags = "aws_tags"
+	// AwsTagsDefaults: the Supported Types of metadata_aws_tags that receive Provider
+	// Defaults (default_tags): those that also have `tags_all`.
+	AwsTagsDefaults = "aws_tags_defaults"
 	// AzurermTags: the azurerm resource types with a top-level `tags` attribute.
 	AzurermTags = "azurerm_tags"
 	// KubernetesAnnotations: the kubernetes resource types whose top-level `metadata`

@@ -27,18 +27,20 @@ const (
 // ruleConfig is the HCL shape of a `rule "metadata_..." { ... }` block.
 // New per-rule options are added here and validated in parseConfig.
 type ruleConfig struct {
-	Required       map[string]string `hclext:"required,optional"`
-	Severity       string            `hclext:"severity,optional"`
-	Unresolved     string            `hclext:"unresolved,optional"`
-	Exclude        []string          `hclext:"exclude,optional"`
-	BaseDir        string            `hclext:"base_dir,optional"`
-	OutsideBaseDir string            `hclext:"outside_base_dir,optional"`
+	Required               map[string]string `hclext:"required,optional"`
+	Severity               string            `hclext:"severity,optional"`
+	Unresolved             string            `hclext:"unresolved,optional"`
+	Exclude                []string          `hclext:"exclude,optional"`
+	BaseDir                string            `hclext:"base_dir,optional"`
+	OutsideBaseDir         string            `hclext:"outside_base_dir,optional"`
+	UnseenProviderDefaults string            `hclext:"unseen_provider_defaults,optional"`
 }
 
 // pluginConfig is the HCL shape of the plugin's own options in `plugin "metadata" { ... }`.
 type pluginConfig struct {
-	BaseDir        string `hclext:"base_dir,optional"`
-	OutsideBaseDir string `hclext:"outside_base_dir,optional"`
+	BaseDir                string `hclext:"base_dir,optional"`
+	OutsideBaseDir         string `hclext:"outside_base_dir,optional"`
+	UnseenProviderDefaults string `hclext:"unseen_provider_defaults,optional"`
 }
 
 // PluginSettings are the validated plugin-block options. Rules can override each one.
@@ -46,13 +48,16 @@ type PluginSettings struct {
 	// BaseDir is relative to the Repo Root, or absolute. Empty means the Repo Root.
 	BaseDir        string
 	OutsideBaseDir OutsideBaseDir
+	// UnseenProviderDefaults is what rules with Provider Defaults assume when the
+	// provider block a resource uses isn't in the linted module.
+	UnseenProviderDefaults UnseenProviderDefaults
 }
 
 // DefaultPluginSettings apply when the plugin block sets nothing.
-var DefaultPluginSettings = PluginSettings{OutsideBaseDir: OutsideSkip}
+var DefaultPluginSettings = PluginSettings{OutsideBaseDir: OutsideSkip, UnseenProviderDefaults: UnseenUnresolved}
 
 // override returns s with the options that are set (non-empty) replaced.
-func (s PluginSettings) override(baseDir, outsideBaseDir string) (PluginSettings, error) {
+func (s PluginSettings) override(baseDir, outsideBaseDir, unseenProviderDefaults string) (PluginSettings, error) {
 	if baseDir != "" {
 		s.BaseDir = baseDir
 	}
@@ -62,6 +67,13 @@ func (s PluginSettings) override(baseDir, outsideBaseDir string) (PluginSettings
 			return s, err
 		}
 		s.OutsideBaseDir = v
+	}
+	if unseenProviderDefaults != "" {
+		v, err := parseUnseenProviderDefaults(unseenProviderDefaults)
+		if err != nil {
+			return s, err
+		}
+		s.UnseenProviderDefaults = v
 	}
 	return s, nil
 }
@@ -198,14 +210,14 @@ func parseConfig(raw ruleConfig, plugin PluginSettings) (*Settings, error) {
 	if s.OnUnresolved, err = parseUnresolvedPolicy(raw.Unresolved); err != nil {
 		return nil, err
 	}
-	if s.PluginSettings, err = plugin.override(raw.BaseDir, raw.OutsideBaseDir); err != nil {
+	if s.PluginSettings, err = plugin.override(raw.BaseDir, raw.OutsideBaseDir, raw.UnseenProviderDefaults); err != nil {
 		return nil, err
 	}
 	return s, nil
 }
 
 func parsePluginConfig(raw pluginConfig) (PluginSettings, error) {
-	return DefaultPluginSettings.override(raw.BaseDir, raw.OutsideBaseDir)
+	return DefaultPluginSettings.override(raw.BaseDir, raw.OutsideBaseDir, raw.UnseenProviderDefaults)
 }
 
 func parseOutsideBaseDir(s string) (OutsideBaseDir, error) {

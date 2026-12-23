@@ -71,6 +71,18 @@ func HasMapAttribute(name string) Selector {
 	}
 }
 
+// All selects resource types that every one of selectors selects.
+func All(selectors ...Selector) Selector {
+	return func(b Block) bool {
+		for _, s := range selectors {
+			if !s(b) {
+				return false
+			}
+		}
+		return true
+	}
+}
+
 // HasBlockAttribute selects resource types with a top-level block named block that
 // has the named attribute, e.g. kubernetes `metadata { annotations }`. Nested blocks
 // of the same name (such as pod templates) don't count.
