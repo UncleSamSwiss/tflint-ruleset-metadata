@@ -296,7 +296,8 @@ rule "metadata_azapi_tags" {
   required          = { project = "MyProject" }
   exclude_arm_types = ` + tc.exclude + `
 }`,
-				"main.tf": main,
+				"main.tf":      main,
+				"providers.tf": `provider "azapi" {}`,
 			})
 			if err != nil {
 				t.Fatalf("unexpected error: %s", err)

@@ -137,6 +137,17 @@ resource "azapi_resource" "subnet" {
 }`,
 		},
 		{
+			name:      "an ARM Type excluded by exclude_arm_types receives no defaults",
+			config:    ruleWith(`exclude_arm_types = ["Microsoft.Resources/resourceGroups"]`),
+			providers: wrongAzapiProvider,
+			main:      resourceGroup,
+		},
+		{
+			name:   "an ARM Type excluded by exclude_arm_types isn't Unresolved for unseen defaults",
+			config: ruleWith(`exclude_arm_types = ["Microsoft.Resources/resourceGroups"]`),
+			main:   resourceGroup,
+		},
+		{
 			name: "empty default_tags are no defaults",
 			providers: `
 provider "azapi" {

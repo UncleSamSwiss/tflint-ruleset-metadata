@@ -191,7 +191,7 @@ Whether a resource is checked depends on its ARM Type, the `type` argument (`<na
 - ARM Types are compared ignoring case, as azapi does.
 - An api-version newer than every api-version azapi knows of the type (newer than the plugin's data) is judged by the newest known api-version of that type. An unknown type, or an older api-version that isn't known, is skipped.
 - A `type` that isn't known without a plan (for example `type = var.type` in a wrapper module): tags the resource sets are checked as usual; if it sets none, every Required Entry is Unresolved, as the ARM Type may not carry tags at all.
-- An ARM Type listed in [`exclude_arm_types`](#rule-options) is skipped. `exclude` still takes only Terraform resource types.
+- An ARM Type listed in [`exclude_arm_types`](#rule-options) is skipped, `default_tags` included. `exclude` still takes only Terraform resource types.
 
 ### metadata_kubernetes_annotations, metadata_kubernetes_labels
 
