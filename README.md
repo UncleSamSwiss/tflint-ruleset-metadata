@@ -234,7 +234,7 @@ To bump a provider by hand, change its version in [`schemas/gen/versions.txt`](s
 |---|---|---|---|
 | `AUTOMERGE_TOKEN` (optional) | Actions secret **and** Dependabot secret | `.github/workflows/automerge.yml` | auto-merging PRs that change `.github/workflows/` |
 
-`AUTOMERGE_TOKEN` is a fine-grained personal access token of a repo admin, with access to this repo and these repository permissions: *Contents*, *Pull requests* and *Workflows*, all read and write (*Metadata* read-only is added automatically). One token can serve both tflint ruleset repos. It needs both stores because Dependabot-triggered runs only see Dependabot secrets.
+`AUTOMERGE_TOKEN` is a fine-grained personal access token of a repo admin, with access to this repo and these repository permissions: *Contents*, *Pull requests* and *Workflows*, all read and write (*Metadata* read-only is added automatically). Use a separate token for each tflint ruleset repo, with access to that repo only. It needs both stores because Dependabot-triggered runs only see Dependabot secrets.
 
 - Not set: auto-merge is enabled with `GITHUB_TOKEN`. That works except for PRs that change `.github/workflows/`, which stay open for a manual merge.
 - Expired or revoked: `automerge.yml` fails on new Dependabot PRs and none of them auto-merge. Renew the token and set both secrets again, or delete both secrets to fall back to `GITHUB_TOKEN`.
