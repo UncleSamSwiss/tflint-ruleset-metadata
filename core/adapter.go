@@ -3,10 +3,19 @@
 //
 // Provider specifics live in adapters (see the Adapter interface). Adding a provider
 // means, outside core: adding it to the generator in schemas/gen (its lists of
-// Supported Types are then embedded and read with schemas.Types), writing an Adapter
-// and wrapping it with NewRule, and registering the rule in main.go. Nothing in core
-// changes. A provider with Provider Defaults also implements DefaultsAdapter; core
-// finds the provider block and combines the defaults with the resource's Metadata.
+// Supported Types are then embedded and read with schemas.Types or schemas.Set),
+// writing an Adapter and wrapping it with NewRule, and registering the rule in
+// main.go. Core changes only when the provider needs something no adapter has used
+// yet. What core already offers beyond Adapter:
+//
+//   - DefaultsAdapter: the provider sets Provider Defaults on the provider block
+//     (ADR-0005). Core finds the block a resource uses, reads the defaults with the
+//     adapter's ProviderDefaults, combines them with the resource's Metadata, and
+//     handles provider blocks outside the module (`unseen_provider_defaults`).
+//   - ARMTypesAdapter: the resources have an ARM Type. Only such rules accept
+//     `exclude_arm_types`; core rejects it for the others.
+//   - Metadata.Skip: a resource of a Supported Type that can't carry the Metadata
+//     Kind (e.g. an azapi_resource whose ARM Type has no tags) is not checked.
 package core
 
 import (

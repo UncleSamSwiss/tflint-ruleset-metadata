@@ -150,7 +150,7 @@ Every rule takes the same options, except `exclude_arm_types`:
 | `enabled` | `false` | Turns the rule on. |
 | `required` | (required) | The Required Entries: a map of key to expected value. An enabled rule with an empty or missing `required` is a config error. Quote keys that aren't plain identifiers, such as `"example.com/dir"`. |
 | `exclude` | `[]` | Supported Types this rule should skip. Naming a type the rule doesn't check is a config error (`"exclude": "<type>" is not a Supported Type of this rule`), which catches typos. |
-| `exclude_arm_types` | `[]` | `metadata_azapi_tags` only: [ARM Types](#metadata_azapi_tags) this rule should skip, such as `["Microsoft.Network/networkSecurityGroups"]`. An entry without `@<api-version>` matches every api-version of the type; one with it matches only that api-version. Case is ignored. Naming an ARM Type that isn't in the embedded list is a config error (`"exclude_arm_types": "<type>" is not a known ARM Type of this rule`); other rules reject the option. |
+| `exclude_arm_types` | `[]` | `metadata_azapi_tags` only: [ARM Types](#metadata_azapi_tags) this rule should skip, such as `["Microsoft.Network/networkSecurityGroups"]`. An entry without `@<api-version>` matches every api-version of the type; one with it matches only that api-version. Case is ignored. Naming an ARM Type that isn't in the embedded list is a config error (`"exclude_arm_types": "<type>" is not a known ARM Type of this rule`); other rules reject the option, even when it is `[]`. |
 | `severity` | `"error"` | Severity of Violations: `"error"`, `"warning"` or `"notice"`. |
 | `unresolved` | `"warning"` | Severity of Unresolved entries (see [Unknown values](#unknown-values)): `"warning"`, `"error"`, or `"ignore"` to not report them. |
 | `base_dir` | from the plugin block | Overrides the plugin's `base_dir` for this rule. |
@@ -179,6 +179,7 @@ Each unsatisfied Required Entry is its own issue:
 | Outside Module with `outside_base_dir = "error"` | the resource | `module is outside base_dir "/repo/terraform": cannot resolve {{ module_dir }} for tag "terraform-dir"` |
 | An entry is Unresolved | the value or map | `unresolved required tag "project" = "MyProject": its value is not known without a plan` |
 | A required key is absent and the Provider Defaults aren't visible | the metadata map, or the resource | `unresolved required tag "project" = "MyProject": the default_tags of provider "aws" are not visible in this module (unseen_provider_defaults = "unresolved")` |
+| Both the resource's own metadata and the Provider Defaults leave a required key open | the metadata map | both reasons, joined with `; `: `unresolved required tag "project" = "MyProject": tags are not fully known without a plan; the default_tags of provider "aws" are not visible in this module (unseen_provider_defaults = "unresolved")` |
 
 For Google Cloud the messages say `label` and `labels` instead; for Kubernetes and kubectl they say `annotation` / `label` and `metadata.annotations` / `metadata.labels`. A Wildcard Value shows as `tag "owner" (any value)`.
 
@@ -199,7 +200,7 @@ Whether a resource is checked depends on its ARM Type, the `type` argument (`<na
 - An ARM Type that can carry tags is checked. The plugin embeds the list of these, generated from azapi's own schema (its bicep-types data) at the pinned azapi version: a type@api-version is in it when its resource body has a writable top-level `tags` property, or a discriminated body has one in its base properties, and it has writable scopes.
 - An ARM Type that can't carry tags, such as `Microsoft.Network/virtualNetworks/subnets`, is skipped. Tag support is decided per api-version: `Microsoft.Insights/diagnosticSettings@2016-09-01` can carry tags, `@2021-05-01-preview` can't.
 - ARM Types are compared ignoring case, as azapi does.
-- An api-version newer than every api-version azapi knows of the type (newer than the plugin's data) is judged by the newest known api-version of that type. An unknown type, or an older api-version that isn't known, is skipped.
+- An api-version newer than every api-version azapi knows of the type (newer than the plugin's data) is judged by the newest known api-version of that type. An unknown type, or an older api-version that isn't known, is skipped. api-versions are ordered by date, and on the same date a stable api-version is newer than a preview (or other suffix): `2024-10-01` is newer than `2024-10-01-preview`.
 - A `type` that isn't known without a plan (for example `type = var.type` in a wrapper module): tags the resource sets are checked as usual; if it sets none, every Required Entry is Unresolved, as the ARM Type may not carry tags at all.
 - An ARM Type listed in [`exclude_arm_types`](#rule-options) is skipped, `default_tags` included. `exclude` still takes only Terraform resource types.
 

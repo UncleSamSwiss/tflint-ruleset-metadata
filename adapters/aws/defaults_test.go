@@ -329,6 +329,25 @@ resource "aws_s3_bucket" "b" {
 				unresolved(`unresolved required tag "owner" (any value): tags are not fully known without a plan`, 4, 10, 19),
 			},
 		},
+		{
+			name:   "unknown resource tags and unknown default_tags: both reasons are given",
+			config: projectConfig,
+			providers: `
+variable "tags" {}
+provider "aws" {
+  default_tags {
+    tags = var.tags
+  }
+}`,
+			main: `
+variable "unset" {}
+resource "aws_s3_bucket" "b" {
+  tags = merge(var.unset, { other = "x" })
+}`,
+			want: []rt.Issue{
+				unresolved(`unresolved required tag "project" = "MyProject": tags are not fully known without a plan; the default_tags of provider "aws" are not fully known without a plan`, 4, 10, 43),
+			},
+		},
 	})
 }
 
@@ -415,6 +434,18 @@ resource "aws_inspector_resource_group" "g" {
 			config: projectConfig,
 			main:   unseenResource,
 			want:   []rt.Issue{unseenUnresolved},
+		},
+		{
+			name:   "no provider block, partly unknown tags: both reasons are given",
+			config: projectConfig,
+			main: `
+variable "unset" {}
+resource "aws_s3_bucket" "b" {
+  tags = merge(var.unset, { other = "x" })
+}`,
+			want: []rt.Issue{
+				unresolved(`unresolved required tag "project" = "MyProject": tags are not fully known without a plan; the default_tags of provider "aws" are not visible in this module (unseen_provider_defaults = "unresolved")`, 4, 10, 43),
+			},
 		},
 		{
 			name:   `"none" without a provider block for a resource with no tags`,

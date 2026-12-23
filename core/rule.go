@@ -64,11 +64,11 @@ func (r *Rule) Check(runner tflint.Runner) error {
 	// One request for all resources. ExpandModeNone reports count/for_each resources
 	// once per block instead of once per instance. Only `resource` blocks of the
 	// module itself are returned: data sources and module calls are not checked.
-	schema := r.adapter.Schema()
+	schema := adapter.Schema()
 	var defaults *providerDefaults
-	if da, ok := r.adapter.(DefaultsAdapter); ok {
+	if da, ok := adapter.(DefaultsAdapter); ok {
 		schema = withProviderArgument(schema)
-		if defaults, err = newProviderDefaults(runner, da.ProviderDefaults(), settings.UnseenProviderDefaults); err != nil {
+		if defaults, err = newProviderDefaults(runner, adapter.Kind(), da.ProviderDefaults(), settings.UnseenProviderDefaults); err != nil {
 			return err
 		}
 	}
@@ -101,7 +101,7 @@ func (r *Rule) Check(runner tflint.Runner) error {
 				return err
 			}
 		}
-		for _, f := range Match(r.adapter.Kind(), required, md, resource.DefRange) {
+		for _, f := range Match(adapter.Kind(), required, md, resource.DefRange) {
 			var sev tflint.Severity
 			switch f.Outcome {
 			case Violation:
@@ -210,14 +210,14 @@ func (r *Rule) checkedTypes(s *Settings) ([]string, error) {
 // Types excluded. TFLint hands every rule the same options, so a rule without ARM
 // Types must reject `exclude_arm_types` itself.
 func (r *Rule) adapterFor(s *Settings) (Adapter, error) {
-	if len(s.ExcludeARMTypes) == 0 {
+	if s.ExcludeARMTypes == nil {
 		return r.adapter, nil
 	}
 	a, ok := r.adapter.(ARMTypesAdapter)
 	if !ok {
 		return nil, fmt.Errorf(`%s: "exclude_arm_types": this rule has no ARM Types`, r.Name())
 	}
-	excluding, err := a.ExcludeARMTypes(s.ExcludeARMTypes)
+	excluding, err := a.ExcludeARMTypes(*s.ExcludeARMTypes)
 	if err != nil {
 		return nil, fmt.Errorf(`%s: "exclude_arm_types": %w`, r.Name(), err)
 	}

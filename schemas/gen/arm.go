@@ -18,6 +18,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/UncleSamSwiss/tflint-ruleset-metadata/schemas"
 )
 
 // The ARM Type lists of metadata_azapi_tags are generated from the bicep-types data
@@ -179,7 +181,7 @@ func GenerateARMTypes(data Bicep, source, version string) (map[string][]byte, er
 		}
 		armType := strings.ToLower(key)
 		typ, apiVersion, _ := strings.Cut(armType, "@")
-		if apiVersion > newest[typ] {
+		if n, seen := newest[typ]; !seen || schemas.CompareAPIVersions(apiVersion, n) > 0 {
 			newest[typ] = apiVersion
 		}
 		if ok {

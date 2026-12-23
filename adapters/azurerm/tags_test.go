@@ -347,6 +347,16 @@ rule "metadata_azurerm_tags" {
 }`,
 			wantErr: `metadata_azurerm_tags: "exclude_arm_types": this rule has no ARM Types`,
 		},
+		{
+			name: "exclude_arm_types is rejected even when empty",
+			config: `
+rule "metadata_azurerm_tags" {
+  enabled           = true
+  required          = { project = "MyProject" }
+  exclude_arm_types = []
+}`,
+			wantErr: `metadata_azurerm_tags: "exclude_arm_types": this rule has no ARM Types`,
+		},
 	}
 
 	for _, tc := range cases {

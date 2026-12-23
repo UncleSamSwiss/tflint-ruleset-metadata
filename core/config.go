@@ -2,6 +2,7 @@ package core
 
 import (
 	"fmt"
+	"reflect"
 	"regexp"
 	"sort"
 	"strings"
@@ -24,21 +25,22 @@ const (
 	OutsideError OutsideBaseDir = "error"
 )
 
-// ruleConfig is the HCL shape of a `rule "metadata_..." { ... }` block.
-// New per-rule options are added here and validated in parseConfig.
+// ruleConfig is the HCL shape of the options only a `rule "metadata_..." { ... }`
+// block takes. New per-rule options are added here and validated in parseConfig.
 type ruleConfig struct {
-	Required               map[string]string `hclext:"required,optional"`
-	Severity               string            `hclext:"severity,optional"`
-	Unresolved             string            `hclext:"unresolved,optional"`
-	Exclude                []string          `hclext:"exclude,optional"`
-	ExcludeARMTypes        []string          `hclext:"exclude_arm_types,optional"`
-	BaseDir                string            `hclext:"base_dir,optional"`
-	OutsideBaseDir         string            `hclext:"outside_base_dir,optional"`
-	UnseenProviderDefaults string            `hclext:"unseen_provider_defaults,optional"`
+	Required   map[string]string `hclext:"required,optional"`
+	Severity   string            `hclext:"severity,optional"`
+	Unresolved string            `hclext:"unresolved,optional"`
+	Exclude    []string          `hclext:"exclude,optional"`
+	// ExcludeARMTypes is nil when the attribute is absent, so that other rules can
+	// reject it even when it is set to [].
+	ExcludeARMTypes *[]string `hclext:"exclude_arm_types,optional"`
 }
 
-// pluginConfig is the HCL shape of the plugin's own options in `plugin "metadata" { ... }`.
-type pluginConfig struct {
+// layeredConfig is the HCL shape of the layered options: set in the plugin block
+// `plugin "metadata" { ... }`, and overridable in each rule block. A new layered
+// option is added here, to PluginSettings, and validated in PluginSettings.override.
+type layeredConfig struct {
 	BaseDir                string `hclext:"base_dir,optional"`
 	OutsideBaseDir         string `hclext:"outside_base_dir,optional"`
 	UnseenProviderDefaults string `hclext:"unseen_provider_defaults,optional"`
@@ -58,19 +60,19 @@ type PluginSettings struct {
 var DefaultPluginSettings = PluginSettings{OutsideBaseDir: OutsideSkip, UnseenProviderDefaults: UnseenUnresolved}
 
 // override returns s with the options that are set (non-empty) replaced.
-func (s PluginSettings) override(baseDir, outsideBaseDir, unseenProviderDefaults string) (PluginSettings, error) {
-	if baseDir != "" {
-		s.BaseDir = baseDir
+func (s PluginSettings) override(raw layeredConfig) (PluginSettings, error) {
+	if raw.BaseDir != "" {
+		s.BaseDir = raw.BaseDir
 	}
-	if outsideBaseDir != "" {
-		v, err := parseOutsideBaseDir(outsideBaseDir)
+	if raw.OutsideBaseDir != "" {
+		v, err := parseOutsideBaseDir(raw.OutsideBaseDir)
 		if err != nil {
 			return s, err
 		}
 		s.OutsideBaseDir = v
 	}
-	if unseenProviderDefaults != "" {
-		v, err := parseUnseenProviderDefaults(unseenProviderDefaults)
+	if raw.UnseenProviderDefaults != "" {
+		v, err := parseUnseenProviderDefaults(raw.UnseenProviderDefaults)
 		if err != nil {
 			return s, err
 		}
@@ -123,9 +125,10 @@ type Settings struct {
 	// Exclude lists the Excluded Types, as configured. The rule validates them against
 	// its Supported Types.
 	Exclude []string
-	// ExcludeARMTypes lists the ARM Types to skip, as configured. Only rules whose
-	// adapter is an ARMTypesAdapter accept the option; the adapter validates them.
-	ExcludeARMTypes []string
+	// ExcludeARMTypes lists the ARM Types to skip, as configured; nil if the option
+	// isn't set. Only rules whose adapter is an ARMTypesAdapter accept the option, even
+	// when empty; the adapter validates the entries.
+	ExcludeARMTypes *[]string
 	// PluginSettings are the plugin-block options, overridden by the rule's own.
 	PluginSettings
 }
@@ -179,17 +182,48 @@ var supportedPlaceholders = map[string]bool{ModuleDirPlaceholder: true}
 
 func loadSettings(runner tflint.Runner, ruleName string, plugin PluginSettings) (*Settings, error) {
 	var raw ruleConfig
-	if err := runner.DecodeRuleConfig(ruleName, &raw); err != nil {
+	var layered layeredConfig
+	if err := decodeRuleConfig(runner, ruleName, &raw, &layered); err != nil {
 		return nil, fmt.Errorf("%s: %w", ruleName, err)
 	}
-	s, err := parseConfig(raw, plugin)
+	s, err := parseConfig(raw, layered, plugin)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", ruleName, err)
 	}
 	return s, nil
 }
 
-func parseConfig(raw ruleConfig, plugin PluginSettings) (*Settings, error) {
+// decodeRuleConfig decodes the rule block into targets (pointers to structs with
+// hclext tags) at once. A rule block must be decoded against all of its options in
+// one go, as unknown arguments are an error, so the targets' fields are combined
+// into one struct type.
+func decodeRuleConfig(runner tflint.Runner, ruleName string, targets ...any) error {
+	var fields []reflect.StructField
+	for i, target := range targets {
+		t := reflect.TypeOf(target).Elem()
+		for j := range t.NumField() {
+			f := t.Field(j)
+			f.Name = fmt.Sprintf("T%d%s", i, f.Name) // unique across targets
+			f.Index, f.Offset = nil, 0
+			fields = append(fields, f)
+		}
+	}
+	combined := reflect.New(reflect.StructOf(fields))
+	if err := runner.DecodeRuleConfig(ruleName, combined.Interface()); err != nil {
+		return err
+	}
+	k := 0
+	for _, target := range targets {
+		v := reflect.ValueOf(target).Elem()
+		for j := range v.NumField() {
+			v.Field(j).Set(combined.Elem().Field(k))
+			k++
+		}
+	}
+	return nil
+}
+
+func parseConfig(raw ruleConfig, layered layeredConfig, plugin PluginSettings) (*Settings, error) {
 	if len(raw.Required) == 0 {
 		return nil, fmt.Errorf(`"required" must contain at least one entry`)
 	}
@@ -215,14 +249,14 @@ func parseConfig(raw ruleConfig, plugin PluginSettings) (*Settings, error) {
 	if s.OnUnresolved, err = parseUnresolvedPolicy(raw.Unresolved); err != nil {
 		return nil, err
 	}
-	if s.PluginSettings, err = plugin.override(raw.BaseDir, raw.OutsideBaseDir, raw.UnseenProviderDefaults); err != nil {
+	if s.PluginSettings, err = plugin.override(layered); err != nil {
 		return nil, err
 	}
 	return s, nil
 }
 
-func parsePluginConfig(raw pluginConfig) (PluginSettings, error) {
-	return DefaultPluginSettings.override(raw.BaseDir, raw.OutsideBaseDir, raw.UnseenProviderDefaults)
+func parsePluginConfig(raw layeredConfig) (PluginSettings, error) {
+	return DefaultPluginSettings.override(raw)
 }
 
 func parseOutsideBaseDir(s string) (OutsideBaseDir, error) {

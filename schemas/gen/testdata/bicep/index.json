@@ -7,6 +7,7 @@
     "Microsoft.Test/rules@2024-01-01": {"$ref": "test/microsoft.test/2024-01-01/types.json#/10"},
     "Microsoft.Test/policies@2024-01-01": {"$ref": "test/microsoft.test/2024-01-01/types.json#/13"},
     "Microsoft.Test/Widgets@2025-01-01": {"$ref": "test/microsoft.test/2025-01-01/types.json#/3"},
+    "Microsoft.Test/Widgets@2025-01-01-preview": {"$ref": "test/microsoft.test/2025-01-01/types.json#/3"},
     "Microsoft.Test/Gadgets@2025-01-01": {"$ref": "test/microsoft.test/2025-01-01/types.json#/5"},
     "Microsoft.Test/settings@2025-01-01": {"$ref": "test/microsoft.test/2025-01-01/types.json#/7"}
   },

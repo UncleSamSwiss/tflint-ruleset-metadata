@@ -40,13 +40,7 @@ var _ core.DefaultsAdapter = TagsAdapter{}
 
 // receivesDefaults are the Supported Types the provider merges default_tags into:
 // those that also have `tags_all`.
-var receivesDefaults = func() map[string]bool {
-	m := map[string]bool{}
-	for _, t := range schemas.Types(schemas.AwsTagsDefaults) {
-		m[t] = true
-	}
-	return m
-}()
+var receivesDefaults = schemas.Set(schemas.AwsTagsDefaults)
 
 // ProviderDefaults reads `default_tags { tags = ... }` from the provider block, merged
 // per key. `ignore_tags` is not read.

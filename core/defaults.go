@@ -87,6 +87,7 @@ func withProviderArgument(schema *hclext.BodySchema) *hclext.BodySchema {
 type providerDefaults struct {
 	ProviderDefaults
 	runner tflint.Runner
+	kind   Kind
 	unseen UnseenProviderDefaults
 	// blocks are the module's provider blocks, by "name" or "name.alias".
 	blocks map[string]*hclext.Block
@@ -94,7 +95,7 @@ type providerDefaults struct {
 	cache map[string]Metadata
 }
 
-func newProviderDefaults(runner tflint.Runner, pd ProviderDefaults, unseen UnseenProviderDefaults) (*providerDefaults, error) {
+func newProviderDefaults(runner tflint.Runner, kind Kind, pd ProviderDefaults, unseen UnseenProviderDefaults) (*providerDefaults, error) {
 	body := &hclext.BodySchema{Attributes: []hclext.AttributeSchema{{Name: "alias"}}}
 	if pd.Schema != nil {
 		body.Attributes = append(body.Attributes, pd.Schema.Attributes...)
@@ -106,7 +107,7 @@ func newProviderDefaults(runner tflint.Runner, pd ProviderDefaults, unseen Unsee
 	if err != nil {
 		return nil, err
 	}
-	d := &providerDefaults{ProviderDefaults: pd, runner: runner, unseen: unseen,
+	d := &providerDefaults{ProviderDefaults: pd, runner: runner, kind: kind, unseen: unseen,
 		blocks: map[string]*hclext.Block{}, cache: map[string]Metadata{}}
 	for _, b := range content.Blocks {
 		key := b.Labels[0]
@@ -165,7 +166,7 @@ func (d *providerDefaults) apply(resource *hclext.Block, md Metadata) (Metadata,
 		if d.unseen == UnseenNone {
 			return md, nil
 		}
-		return incomplete(md, resource, fmt.Sprintf(
+		return d.incomplete(md, resource, fmt.Sprintf(
 			"the %s of provider %q are not visible in this module (unseen_provider_defaults = %q)", d.Name, key, d.unseen)), nil
 	}
 	defaults, ok := d.cache[key]
@@ -179,10 +180,7 @@ func (d *providerDefaults) apply(resource *hclext.Block, md Metadata) (Metadata,
 		return md, nil // Terraform reports defaults that aren't a map itself.
 	}
 
-	out := md
-	if out.Missing {
-		out = Metadata{Range: resource.DefRange}
-	}
+	out := present(md, resource)
 	// Default entries are reported at the resource, which is what the issue is about.
 	out.Entries = make(map[string]Value, len(defaults.Entries)+len(md.Entries))
 	for k, v := range defaults.Entries {
@@ -192,21 +190,29 @@ func (d *providerDefaults) apply(resource *hclext.Block, md Metadata) (Metadata,
 	for k, v := range md.Entries {
 		out.Entries[k] = v
 	}
-	if defaults.Incomplete && !out.Incomplete {
-		out.Incomplete = true
-		out.UnresolvedReason = fmt.Sprintf("the %s of provider %q are not fully known without a plan", d.Name, key)
+	if defaults.Incomplete {
+		out = d.incomplete(out, resource, fmt.Sprintf("the %s of provider %q are not fully known without a plan", d.Name, key))
 	}
 	return out, nil
 }
 
-// incomplete returns md made Incomplete for reason, unless it already is.
-func incomplete(md Metadata, resource *hclext.Block, reason string) Metadata {
-	if md.Missing {
-		md = Metadata{Range: resource.DefRange, Entries: map[string]Value{}}
+// incomplete returns md made Incomplete for reason. If md already is, the message
+// gives both reasons.
+func (d *providerDefaults) incomplete(md Metadata, resource *hclext.Block, reason string) Metadata {
+	md = present(md, resource)
+	if md.Incomplete {
+		reason = md.unresolvedReason(d.kind) + "; " + reason
 	}
-	if !md.Incomplete {
-		md.Incomplete = true
-		md.UnresolvedReason = reason
+	md.Incomplete = true
+	md.UnresolvedReason = reason
+	return md
+}
+
+// present returns md, or, if it is Missing, empty Metadata at the resource: once
+// defaults apply, the resource no longer lacks the attribute as a whole.
+func present(md Metadata, resource *hclext.Block) Metadata {
+	if md.Missing {
+		return Metadata{Range: resource.DefRange, Entries: map[string]Value{}}
 	}
 	return md
 }

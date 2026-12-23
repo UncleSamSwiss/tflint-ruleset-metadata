@@ -17,10 +17,7 @@ type armData struct {
 }
 
 var arm = sync.OnceValue(func() armData {
-	d := armData{listed: map[string]bool{}, newest: map[string]string{}}
-	for _, t := range schemas.Types(schemas.AzapiARMTypes) {
-		d.listed[t] = true
-	}
+	d := armData{listed: schemas.Set(schemas.AzapiARMTypes), newest: map[string]string{}}
 	for _, t := range schemas.Types(schemas.AzapiARMNewest) {
 		typ, apiVersion, _ := strings.Cut(t, "@")
 		d.newest[typ] = apiVersion
@@ -69,7 +66,7 @@ func canCarryTags(armType string) bool {
 	}
 	typ, apiVersion, ok := strings.Cut(armType, "@")
 	newest, known := d.newest[typ]
-	if !ok || !known || apiVersion <= newest {
+	if !ok || !known || schemas.CompareAPIVersions(apiVersion, newest) <= 0 {
 		return false
 	}
 	return d.listed[typ+"@"+newest]

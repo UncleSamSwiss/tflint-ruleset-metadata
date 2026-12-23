@@ -159,3 +159,35 @@ func TestAzurermTagsContainsTypesWithTags(t *testing.T) {
 		}
 	}
 }
+
+func TestCompareAPIVersionsOrdersByDateThenStableAfterSuffixes(t *testing.T) {
+	// Oldest to newest.
+	ordered := []string{
+		"2023-12-31",
+		"2024-10-01-beta",
+		"2024-10-01-preview",
+		"2024-10-01",
+		"2024-10-02-preview",
+		"2024-10-02",
+	}
+	for i, a := range ordered {
+		for j, b := range ordered {
+			want := 0
+			if i < j {
+				want = -1
+			} else if i > j {
+				want = 1
+			}
+			if got := schemas.CompareAPIVersions(a, b); got != want {
+				t.Errorf("CompareAPIVersions(%q, %q) = %d, want %d", a, b, got, want)
+			}
+		}
+	}
+}
+
+func TestSetHoldsTheEntriesOfAList(t *testing.T) {
+	set := schemas.Set(schemas.AzapiTags)
+	if len(set) != 1 || !set["azapi_resource"] {
+		t.Fatalf("want {azapi_resource}, got %v", set)
+	}
+}

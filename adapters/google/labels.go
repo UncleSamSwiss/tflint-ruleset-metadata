@@ -41,13 +41,7 @@ var _ core.DefaultsAdapter = LabelsAdapter{}
 
 // receivesDefaults are the Supported Types the provider merges default_labels into:
 // those that also have `effective_labels`.
-var receivesDefaults = func() map[string]bool {
-	m := map[string]bool{}
-	for _, t := range schemas.Types(schemas.GoogleLabelsDefaults) {
-		m[t] = true
-	}
-	return m
-}()
+var receivesDefaults = schemas.Set(schemas.GoogleLabelsDefaults)
 
 // ProviderDefaults reads `default_labels` from `provider "google"` and
 // `provider "google-beta"` blocks, merged per key. A resource without a `provider`

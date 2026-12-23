@@ -84,6 +84,21 @@ resource "azapi_resource" "rg" {
 			want: []rt.Issue{violation(`missing tags: required tag "project" = "MyProject"`, 2, 1, 31)},
 		},
 		{
+			name: "a preview of the newest api-version's date is older than it, so unknown and skipped",
+			main: `
+resource "azapi_resource" "rg" {
+  type = "Microsoft.Resources/resourceGroups@2025-04-01-preview"
+}`,
+		},
+		{
+			name: "a preview of a date after the newest api-version falls back to the newest",
+			main: `
+resource "azapi_resource" "rg" {
+  type = "Microsoft.Resources/resourceGroups@2099-01-01-preview"
+}`,
+			want: []rt.Issue{violation(`missing tags: required tag "project" = "MyProject"`, 2, 1, 31)},
+		},
+		{
 			name: "a known api-version without tags is skipped",
 			main: `
 resource "azapi_resource" "diag" {
@@ -285,6 +300,11 @@ resource "azapi_resource" "nsg" {
 			name:    "comparison ignores case",
 			exclude: `["MICROSOFT.network/NetworkSecurityGroups", "microsoft.resources/resourcegroups@2024-03-01"]`,
 			want:    []rt.Issue{rgOldMissing},
+		},
+		{
+			name:    "an empty list skips nothing",
+			exclude: `[]`,
+			want:    []rt.Issue{rgMissing, rgOldMissing, nsgMissing},
 		},
 	}
 	for _, tc := range cases {
