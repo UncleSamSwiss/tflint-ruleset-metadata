@@ -209,7 +209,6 @@ make install  # build and copy into ~/.tflint.d/plugins
 go generate ./schemas  # regenerate the Supported Types lists (needs terraform)
 ```
 
-<<<<<<< HEAD
 ### Supported Type lists
 
 The lists in `schemas/` are generated from the provider versions pinned in `schemas/gen/versions.txt` (needs `terraform` on PATH):
