@@ -210,7 +210,7 @@ make install  # build and copy into ~/.tflint.d/plugins
 go generate ./schemas  # regenerate the Supported Types lists (needs terraform)
 ```
 
-The `main` ruleset requires the `build` checks (`ubuntu-latest`, `windows-latest`, `release-snapshot`, `generated schemas`) before a PR can merge; admins can bypass it. Bot PRs merge on their own through GitHub's auto-merge: `.github/workflows/automerge.yml` turns it on for Dependabot PRs, and `scripts/open-bump-pr.sh` for the `bot/bump-providers` PR. PRs that change `.github/workflows/` (the github-actions updates) can only be merged with an `AUTOMERGE_TOKEN` secret: a fine-grained token with Contents, Pull requests and Workflows write access to this repo, added as both an Actions and a Dependabot secret. Without it, those PRs stay open for a manual merge.
+The `main` ruleset requires the `build` checks (`ubuntu-latest`, `windows-latest`, `release-snapshot`, `generated schemas`) before a PR can merge; admins can bypass it. Bot PRs merge on their own through GitHub's auto-merge: `.github/workflows/automerge.yml` turns it on for Dependabot PRs, and `scripts/open-bump-pr.sh` for the `bot/bump-providers` PR. PRs that change `.github/workflows/` (the github-actions updates) also need the `AUTOMERGE_TOKEN` secret (see [Secrets](#secrets)).
 
 ### Supported Type lists
 
@@ -227,6 +227,19 @@ The `bump providers` workflow does the bump every Monday (or on demand via *Run 
 One-time setup: enable *Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests*, otherwise the workflow can't open the PR.
 
 To bump a provider by hand, change its version in [`schemas/gen/versions.txt`](schemas/gen/versions.txt) and run `go generate ./schemas`. CI fails if the committed lists don't match the generator.
+
+### Secrets
+
+| Secret | Stored as | Used by | Needed for |
+|---|---|---|---|
+| `AUTOMERGE_TOKEN` (optional) | Actions secret **and** Dependabot secret | `.github/workflows/automerge.yml` | auto-merging PRs that change `.github/workflows/` |
+
+`AUTOMERGE_TOKEN` is a fine-grained personal access token of a repo admin, with access to this repo and these repository permissions: *Contents*, *Pull requests* and *Workflows*, all read and write (*Metadata* read-only is added automatically). One token can serve both tflint ruleset repos. It needs both stores because Dependabot-triggered runs only see Dependabot secrets.
+
+- Not set: auto-merge is enabled with `GITHUB_TOKEN`. That works except for PRs that change `.github/workflows/`, which stay open for a manual merge.
+- Expired or revoked: `automerge.yml` fails on new Dependabot PRs and none of them auto-merge. Renew the token and set both secrets again, or delete both secrets to fall back to `GITHUB_TOKEN`.
+
+Releases need no secrets: `release.yml` uses only `GITHUB_TOKEN`.
 
 ### Releasing
 
