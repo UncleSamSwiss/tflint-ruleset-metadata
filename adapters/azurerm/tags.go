@@ -22,7 +22,7 @@ func (TagsAdapter) RuleName() string { return "metadata_azurerm_tags" }
 
 func (TagsAdapter) Kind() core.Kind { return core.Kind{Singular: "tag", Container: "tags"} }
 
-func (TagsAdapter) SupportedTypes() []string { return schemas.AzurermTags() }
+func (TagsAdapter) SupportedTypes() []string { return schemas.Types(schemas.AzurermTags) }
 
 func (TagsAdapter) Schema() *hclext.BodySchema {
 	return &hclext.BodySchema{Attributes: []hclext.AttributeSchema{{Name: "tags"}}}

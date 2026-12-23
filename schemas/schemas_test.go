@@ -7,6 +7,15 @@ import (
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/schemas"
 )
 
+func TestTypesPanicsForAnUnknownList(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error(`Types("no_such_list") did not panic`)
+		}
+	}()
+	schemas.Types("no_such_list")
+}
+
 func set(types []string) map[string]bool {
 	m := make(map[string]bool, len(types))
 	for _, t := range types {
@@ -16,7 +25,7 @@ func set(types []string) map[string]bool {
 }
 
 func TestAzurermTagsLeavesOutTypesWithoutTags(t *testing.T) {
-	got := set(schemas.AzurermTags())
+	got := set(schemas.Types(schemas.AzurermTags))
 	for _, typ := range []string{
 		"azurerm_role_assignment",
 		"azurerm_role_definition",
@@ -35,8 +44,8 @@ func TestAzurermTagsLeavesOutTypesWithoutTags(t *testing.T) {
 
 func kubernetesLists() map[string][]string {
 	return map[string][]string{
-		"annotations": schemas.KubernetesAnnotations(),
-		"labels":      schemas.KubernetesLabels(),
+		"annotations": schemas.Types(schemas.KubernetesAnnotations),
+		"labels":      schemas.Types(schemas.KubernetesLabels),
 	}
 }
 
@@ -79,7 +88,7 @@ func TestKubernetesListsContainTypesWithMetadataAndKubernetesManifest(t *testing
 }
 
 func TestAzurermTagsContainsTypesWithTags(t *testing.T) {
-	got := set(schemas.AzurermTags())
+	got := set(schemas.Types(schemas.AzurermTags))
 	for _, typ := range []string{
 		"azurerm_resource_group",
 		"azurerm_storage_account",

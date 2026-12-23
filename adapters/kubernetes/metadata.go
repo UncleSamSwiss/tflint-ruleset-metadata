@@ -19,7 +19,8 @@ const manifestType = "kubernetes_manifest"
 // MetadataAdapter reads one metadata attribute (annotations or labels).
 type MetadataAdapter struct {
 	field k8s.Field
-	types func() []string
+	// types names the list of Supported Types in package schemas.
+	types string
 }
 
 var _ core.Adapter = MetadataAdapter{}
@@ -38,7 +39,7 @@ func (a MetadataAdapter) RuleName() string { return "metadata_kubernetes_" + a.f
 
 func (a MetadataAdapter) Kind() core.Kind { return a.field.Kind }
 
-func (a MetadataAdapter) SupportedTypes() []string { return a.types() }
+func (a MetadataAdapter) SupportedTypes() []string { return schemas.Types(a.types) }
 
 // Schema covers both shapes: the `metadata` block of regular types and the
 // `manifest` attribute of kubernetes_manifest.

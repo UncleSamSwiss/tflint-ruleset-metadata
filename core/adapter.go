@@ -2,7 +2,10 @@
 // matching Required Entries against a resource's Metadata, and emitting issues.
 //
 // Provider specifics live in adapters (see the Adapter interface). Adding a provider
-// means writing a new Adapter and wrapping it with NewRule; nothing in core changes.
+// means, outside core: adding it to the generator in schemas/gen (its lists of
+// Supported Types are then embedded and read with schemas.Types), writing an Adapter
+// and wrapping it with NewRule, and registering the rule in main.go. Nothing in core
+// changes.
 package core
 
 import (

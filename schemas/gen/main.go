@@ -11,7 +11,8 @@
 // regenerates the lists; -report writes a summary of the added and removed types. The
 // scheduled workflow .github/workflows/bump-providers.yml does this and opens a PR.
 //
-// To add a provider, add it to providers and pin it in versions.txt.
+// To add a provider, add it to providers and pin it in versions.txt. Each generated
+// list NAME.txt is then embedded and read with schemas.Types("NAME").
 package main
 
 import (
