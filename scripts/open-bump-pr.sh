@@ -5,9 +5,10 @@
 # - Nothing changed: does nothing.
 # - The bump branch already holds exactly this change: does nothing.
 # - Otherwise: commits the change to $BRANCH on top of the current branch, force-pushes it,
-#   creates the PR (or updates the open one), and runs `gh workflow run build.yml` on the
-#   branch: pushes and PRs made with the workflow's GITHUB_TOKEN don't trigger workflows,
-#   but workflow_dispatch does, and that run's checks show up on the PR.
+#   creates the PR (or updates the open one), turns on auto-merge, and runs
+#   `gh workflow run build.yml` on the branch: pushes and PRs made with the workflow's
+#   GITHUB_TOKEN don't trigger workflows, but workflow_dispatch does, and that run's
+#   checks show up on the PR.
 #
 # Usage: scripts/open-bump-pr.sh <report.md>   (run from the repo root; needs git and gh)
 # Env:   BRANCH (default bot/bump-providers), BASE (default: the current branch)
@@ -43,5 +44,7 @@ if [ -n "$pr" ]; then
 else
   gh pr create --base "$base" --head "$branch" --title "$title" --body-file "$report"
 fi
+# Before the build starts, so GitHub waits for its required checks before merging.
+gh pr merge "$branch" --auto --merge
 gh workflow run build.yml --ref "$branch"
 echo "$title: pushed $branch and dispatched the build workflow."

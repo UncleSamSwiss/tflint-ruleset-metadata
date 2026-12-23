@@ -1,0 +1,42 @@
+name: automerge
+
+# Turns on GitHub's auto-merge for Dependabot PRs: GitHub merges them once the checks
+# that the `main` ruleset requires have passed. A failed check leaves the PR open.
+#
+# Auto-merge is enabled with the AUTOMERGE_TOKEN secret when it is set, otherwise with
+# GITHUB_TOKEN, and GitHub merges with the permissions of whoever enabled it. GITHUB_TOKEN
+# can't merge a PR that changes .github/workflows/ (Dependabot's github-actions updates):
+# for those, set AUTOMERGE_TOKEN to a fine-grained token with Contents, Pull requests and
+# Workflows write access to this repo, as both an Actions and a Dependabot secret (runs
+# that Dependabot triggers only see Dependabot secrets).
+
+on:
+  pull_request:
+    types: [opened, reopened]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  enable:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+    - name: Enable auto-merge
+      # The GraphQL mutation rather than `gh pr merge --auto`: gh merges at once when it
+      # thinks the PR is already mergeable, which an admin's token (allowed to bypass the
+      # ruleset) could make it think before the checks have run.
+      env:
+        GH_TOKEN: ${{ secrets.AUTOMERGE_TOKEN || github.token }}
+        PR_ID: ${{ github.event.pull_request.node_id }}
+      run: |
+        # shellcheck disable=SC2016 # $id is a GraphQL variable, not a shell one.
+        gh api graphql -f id="$PR_ID" -f query='
+          mutation($id: ID!) {
+            enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: MERGE}) {
+              pullRequest { number autoMergeRequest { enabledAt } }
+            }
+          }'
