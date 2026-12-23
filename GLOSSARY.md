@@ -19,6 +19,14 @@ _Avoid_: Taggable type
 A Supported Type that the user has explicitly told a rule to skip.
 _Avoid_: Exempt type, ignored type
 
+**ARM Type**:
+The Azure resource type an azapi resource manages, given by its `type` argument as `<namespace>/<type>@<api-version>`. Whether an ARM Type can carry tags depends on its api-version. An azapi resource is checked only when its ARM Type can carry tags and isn't excluded.
+_Avoid_: Resource type (that's the Terraform type, such as `azapi_resource`)
+
+**Provider Default**:
+A metadata entry that a provider configuration adds to the resources it manages, such as AWS `default_tags` or Google `default_labels`. The resource's own metadata takes precedence: per key for AWS and Google, and as a whole for azapi, where a resource that sets any tags gets no Provider Defaults at all.
+_Avoid_: Default tag (as the general term), inherited tag
+
 ## Requirements
 
 **Required Entry**:
