@@ -11,7 +11,8 @@ import (
 const RuleSetName = "metadata"
 
 // RuleSet is the plugin's rule set. Besides the rules, it reads the plugin-block
-// options (base_dir, outside_base_dir) and shares them with every Rule.
+// options (base_dir, outside_base_dir, unseen_provider_defaults) and shares them
+// with every Rule.
 type RuleSet struct {
 	tflint.BuiltinRuleSet
 	plugin *PluginSettings

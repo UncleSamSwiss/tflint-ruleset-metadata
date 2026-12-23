@@ -1,8 +1,8 @@
 # tflint-ruleset-metadata
 
-A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys **and values** on Terraform resources: Azure tags (azurerm and azapi), and Kubernetes annotations and labels. An expected value can be a fixed string, `*` (any value), or `{{ module_dir }}`, the directory of the module being linted.
+A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys **and values** on Terraform resources: AWS tags, Azure tags (azurerm and azapi), and Kubernetes annotations and labels. An expected value can be a fixed string, `*` (any value), or `{{ module_dir }}`, the directory of the module being linted.
 
-Supported providers: `hashicorp/azurerm`, `Azure/azapi`, `hashicorp/kubernetes`, and kubectl (`alekc/kubectl` and `gavinbunney/kubectl`). Terms such as Required Entry, Violation and Unresolved are defined in [GLOSSARY.md](GLOSSARY.md); design decisions are recorded in [docs/adr/](docs/adr).
+Supported providers: `hashicorp/aws`, `hashicorp/azurerm`, `Azure/azapi`, `hashicorp/kubernetes`, and kubectl (`alekc/kubectl` and `gavinbunney/kubectl`). Terms such as Required Entry, Violation and Unresolved are defined in [GLOSSARY.md](GLOSSARY.md); design decisions are recorded in [docs/adr/](docs/adr).
 
 ## Installation
 
@@ -29,7 +29,7 @@ tflint --recursive --config="$PWD/.tflint.hcl"
 
 ## Example configuration
 
-A complete `.tflint.hcl` that enables all six rules. Copy it, then change the Required Entries to your own:
+A complete `.tflint.hcl` that enables all seven rules. Copy it, then change the Required Entries to your own:
 
 ```hcl
 plugin "metadata" {
@@ -42,6 +42,18 @@ plugin "metadata" {
   base_dir = "terraform"
   # Optional: "skip" (default) or "error" for modules outside base_dir.
   outside_base_dir = "skip"
+  # Optional: "unresolved" (default) or "none" when the provider block isn't in the module.
+  unseen_provider_defaults = "unresolved"
+}
+
+rule "metadata_aws_tags" {
+  enabled = true
+  required = {
+    project         = "MyProject"
+    owner           = "*"
+    "terraform-dir" = "{{ module_dir }}"
+  }
+  exclude = ["aws_s3_bucket"]
 }
 
 rule "metadata_azurerm_tags" {
@@ -98,6 +110,7 @@ Set in the `plugin "metadata"` block. Each one can be overridden in any rule blo
 |---|---|---|
 | `base_dir` | the Repo Root | The Base Directory that `{{ module_dir }}` is measured from. A relative path is relative to the Repo Root, the nearest directory upwards from the module that contains `.git` (a directory, or a file for worktrees and submodules). An absolute path is used as is. |
 | `outside_base_dir` | `"skip"` | What to do with a module outside the Base Directory (for example `../dev/foo`), which has no Module Directory. `"skip"`: check everything except the values that use `{{ module_dir }}`; those keys must still be present, as if their expected value were `*`. `"error"`: report one issue per resource that has a Required Entry using `{{ module_dir }}`, at the resource and at the rule's `severity`. |
+| `unseen_provider_defaults` | `"unresolved"` | For rules with [Provider Defaults](#provider-defaults): what to assume when the provider block a resource uses isn't in the linted module, so its defaults can't be seen. `"unresolved"`: they could supply any key, so absent Required Entries are Unresolved. `"none"`: there are none, so absent Required Entries are Violations. Other rules ignore it. |
 
 If `{{ module_dir }}` is used, `base_dir` is relative (or unset) and no `.git` is found, for example in a source tarball, the rule fails with `no .git found in <dir> or any parent directory; set an absolute base_dir`. Without `{{ module_dir }}`, no `.git` is needed.
 
@@ -105,6 +118,7 @@ If `{{ module_dir }}` is used, `base_dir` is relative (or unset) and no `.git` i
 
 | Rule | Checks | Where the metadata is read |
 |---|---|---|
+| `metadata_aws_tags` | `aws_*` resource types with a top-level `tags` map attribute | `tags = { ... }` |
 | `metadata_azurerm_tags` | `azurerm_*` resource types with a top-level `tags` attribute | `tags = { ... }` |
 | `metadata_azapi_tags` | `azapi_resource`, when its ARM Type can carry tags | `tags = { ... }`; `body = { tags = { ... } }` |
 | `metadata_kubernetes_annotations` | `kubernetes_*` resource types whose top-level `metadata` block has `annotations`, and `kubernetes_manifest` | `metadata { annotations = { ... } }`; `manifest.metadata.annotations` |
@@ -129,6 +143,7 @@ Every rule takes the same options:
 | `unresolved` | `"warning"` | Severity of Unresolved entries (see [Unknown values](#unknown-values)): `"warning"`, `"error"`, or `"ignore"` to not report them. |
 | `base_dir` | from the plugin block | Overrides the plugin's `base_dir` for this rule. |
 | `outside_base_dir` | from the plugin block | Overrides the plugin's `outside_base_dir` for this rule. |
+| `unseen_provider_defaults` | from the plugin block | Overrides the plugin's `unseen_provider_defaults` for this rule. |
 
 **`severity` is provided by this plugin.** TFLint core can't change a rule's severity in config, and other rulesets hard-code it. This plugin sets the severity of each issue itself, so that Violations and Unresolved entries can be told apart ([ADR-0001](docs/adr/0001-plugin-provided-rule-severity.md)). TFLint's JSON output shows `notice` as `info`.
 
@@ -151,8 +166,13 @@ Each unsatisfied Required Entry is its own issue:
 | A key has a different value | the value | `tag "project" is "Other", expected "MyProject"` |
 | Outside Module with `outside_base_dir = "error"` | the resource | `module is outside base_dir "/repo/terraform": cannot resolve {{ module_dir }} for tag "terraform-dir"` |
 | An entry is Unresolved | the value or map | `unresolved required tag "project" = "MyProject": its value is not known without a plan` |
+| A required key is absent and the Provider Defaults aren't visible | the metadata map, or the resource | `unresolved required tag "project" = "MyProject": the default_tags of provider "aws" are not visible in this module (unseen_provider_defaults = "unresolved")` |
 
 For Kubernetes and kubectl the messages say `annotation` / `label` and `metadata.annotations` / `metadata.labels` instead. A Wildcard Value shows as `tag "owner" (any value)`.
+
+### metadata_aws_tags
+
+Checks `tags` on `hashicorp/aws` resources. Only types whose top-level `tags` is a map attribute are Supported Types: types with list-shaped tags, such as the `tag {}` blocks of `aws_autoscaling_group`, are not checked. The computed `tags_all` is never read, and neither is the provider's `ignore_tags`. The provider's `default_tags` count for the types that receive them: see [Provider Defaults](#provider-defaults).
 
 ### metadata_azurerm_tags
 
@@ -188,11 +208,25 @@ Check `metadata.annotations` / `metadata.labels` in the `yaml_body` of `kubectl_
 
 The plugin only checks resource types that can carry the Metadata Kind: a missing `tags` attribute could mean "forgotten" or "this type has no tags", and a linter can't tell which from the code. Instead of hand-written exempt lists, the lists are generated from the provider schemas (`terraform providers schema -json`) by [`schemas/gen`](schemas/gen) and embedded in the binary:
 
+- [`schemas/aws_tags.txt`](schemas/aws_tags.txt) and [`schemas/aws_tags_defaults.txt`](schemas/aws_tags_defaults.txt) (those that receive Provider Defaults), from `hashicorp/aws`
 - [`schemas/azurerm_tags.txt`](schemas/azurerm_tags.txt), from `hashicorp/azurerm`
 - [`schemas/azapi_tags.txt`](schemas/azapi_tags.txt), from `Azure/azapi`; and the ARM Types that can carry tags, [`schemas/azapi_arm_types.txt`](schemas/azapi_arm_types.txt), with the newest api-version of each type in [`schemas/azapi_arm_newest.txt`](schemas/azapi_arm_newest.txt), from azapi's bicep-types data
 - [`schemas/kubernetes_annotations.txt`](schemas/kubernetes_annotations.txt) and [`schemas/kubernetes_labels.txt`](schemas/kubernetes_labels.txt), from `hashicorp/kubernetes`, plus `kubernetes_manifest`
 
 The first line of each file names the provider version it was generated from (pinned in [`schemas/gen/versions.txt`](schemas/gen/versions.txt)). A weekly job raises the pins to the latest provider versions and regenerates the lists; resource types added in later provider versions are checked from the next plugin release on. Use `exclude` for Supported Types you don't want checked.
+
+## Provider Defaults
+
+Some providers set metadata for every resource on the provider block: aws `default_tags { tags = { ... } }`. A rule for such a provider judges the metadata the resource will actually end up with ([ADR-0005](docs/adr/0005-provider-defaults-merged-into-resource-metadata.md)):
+
+- The provider block is the one named by the resource's `provider` argument (`provider = aws.west` uses the `aws` block with `alias = "west"`), or otherwise the unaliased `provider "aws"` block.
+- Only Supported Types that receive Provider Defaults get them (for aws, the types that also have the computed `tags_all`; listed in `schemas/aws_tags_defaults.txt`). Other Supported Types, such as `aws_inspector_resource_group`, are judged on their own `tags` only.
+- The resource's own entry wins over a default with the same key, so a wrong value on the resource is a Violation even if the default is right.
+- A wrong default is reported at the resource's `tags`, or at the resource if it has none, since the issue is about what that resource gets.
+- Unknown or partly unknown defaults (`default_tags { tags = var.tags }`) work like an unknown `merge()` argument (see [Unknown values](#unknown-values)): known defaults are still checked, and an absent key is Unresolved.
+- `ignore_tags` is not read.
+
+When the provider block isn't in the linted module, typically a child module linted with `--recursive`, the caller's defaults can't be seen. By default (`unseen_provider_defaults = "unresolved"`) an absent Required Entry is then Unresolved, with a message saying so. Entries the resource sets itself are still checked. Teams that never use Provider Defaults can set `unseen_provider_defaults = "none"` to make them Violations again.
 
 ## Unknown values
 

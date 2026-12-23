@@ -1,5 +1,6 @@
 # Provider versions the Supported Type lists are generated from: "<source> <version>".
 # Bumped by `go run ./gen -bump` (in schemas/), which .github/workflows/bump-providers.yml runs on a schedule.
+hashicorp/aws 6.75.0
 hashicorp/azurerm 5.16.0
 hashicorp/kubernetes 3.6.0
 Azure/azapi 2.14.0

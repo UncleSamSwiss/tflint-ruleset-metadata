@@ -104,6 +104,22 @@ func TestAzapiARMTypesAreLowercaseTypesWithAnAPIVersion(t *testing.T) {
 	}
 }
 
+func TestAwsTagsContainsTypesWithATagsMapOnly(t *testing.T) {
+	got := set(schemas.Types(schemas.AwsTags))
+	for _, typ := range []string{"aws_s3_bucket", "aws_instance", "aws_vpc", "aws_iam_role", "aws_lambda_function"} {
+		if !got[typ] {
+			t.Errorf("%s has a tags map but is not a Supported Type", typ)
+		}
+	}
+	// aws_autoscaling_group has `tag {}` blocks, aws_devopsguru_resource_collection a
+	// `tags` block; the others carry no tags.
+	for _, typ := range []string{"aws_autoscaling_group", "aws_autoscaling_group_tag", "aws_devopsguru_resource_collection", "aws_iam_role_policy_attachment", "aws_s3_bucket_policy"} {
+		if got[typ] {
+			t.Errorf("%s has no tags map but is a Supported Type", typ)
+		}
+	}
+}
+
 func TestAzurermTagsContainsTypesWithTags(t *testing.T) {
 	got := set(schemas.Types(schemas.AzurermTags))
 	for _, typ := range []string{

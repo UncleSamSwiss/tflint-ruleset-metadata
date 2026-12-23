@@ -5,7 +5,8 @@
 // means, outside core: adding it to the generator in schemas/gen (its lists of
 // Supported Types are then embedded and read with schemas.Types), writing an Adapter
 // and wrapping it with NewRule, and registering the rule in main.go. Nothing in core
-// changes.
+// changes. A provider with Provider Defaults also implements DefaultsAdapter; core
+// finds the provider block and combines the defaults with the resource's Metadata.
 package core
 
 import (
