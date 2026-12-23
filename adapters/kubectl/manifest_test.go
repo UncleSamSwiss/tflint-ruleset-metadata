@@ -309,6 +309,51 @@ resource "kubectl_manifest" "cm" {
   YAML
 }`,
 		},
+		{
+			name:   "null field is empty",
+			config: projectConfig,
+			main: `
+resource "kubectl_manifest" "cm" {
+  yaml_body = <<-YAML
+    metadata:
+      {{field}}:
+  YAML
+}`,
+			want: []issue{
+				violation(`missing required {{kind}} "example.com/project" = "MyProject"`, 3, 15, 7).spanning(6),
+			},
+		},
+		{
+			name:   "field that isn't a mapping is one Violation",
+			config: projectConfig,
+			main: `
+resource "kubectl_manifest" "cm" {
+  yaml_body = <<-YAML
+    metadata:
+      {{field}}: [a, b]
+  YAML
+}`,
+			want: []issue{
+				violation(`"metadata.{{field}}" must be a map, got sequence`, 3, 15, 7).spanning(6),
+			},
+		},
+		{
+			name:   "non-scalar key is one Violation",
+			config: projectConfig,
+			main: `
+resource "kubectl_manifest" "cm" {
+  yaml_body = <<-YAML
+    metadata:
+      {{field}}:
+        ? [a, b]
+        : x
+        example.com/project: MyProject
+  YAML
+}`,
+			want: []issue{
+				violation(`"metadata.{{field}}" has a key that isn't a scalar, at YAML line 3`, 3, 15, 7).spanning(9),
+			},
+		},
 	}, func(k kind) *core.Rule { return k.newRule() })
 }
 

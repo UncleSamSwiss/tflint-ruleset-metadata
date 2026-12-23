@@ -103,12 +103,21 @@ func (a ManifestAdapter) fromYAML(body string, rng hcl.Range) (core.Metadata, er
 	if len(docs) == 0 {
 		return md, nil
 	}
-	fields := lookup(docs[0], "metadata", a.field)
+	fields, invalid := lookup(docs[0], "metadata", a.field)
+	if invalid != "" {
+		md.Invalid = invalid
+		return md, nil
+	}
 	if fields == nil {
 		return md, nil
 	}
 	for i := 0; i+1 < len(fields.Content); i += 2 {
-		md.Entries[deref(fields.Content[i]).Value] = core.Value{Value: scalar(fields.Content[i+1]), Range: rng}
+		key := deref(fields.Content[i])
+		if key.Kind != yaml.ScalarNode {
+			md.Invalid = fmt.Sprintf("%q has a key that isn't a scalar, at YAML line %d", "metadata."+a.field, key.Line)
+			return md, nil
+		}
+		md.Entries[key.Value] = core.Value{Value: scalar(fields.Content[i+1]), Range: rng}
 	}
 	return md, nil
 }
@@ -139,29 +148,45 @@ func documents(body string) ([]*yaml.Node, error) {
 }
 
 // lookup follows path through mappings. It returns nil when a step is absent or
-// isn't a mapping.
-func lookup(n *yaml.Node, path ...string) *yaml.Node {
-	for _, key := range path {
+// null, and the Invalid message when a step is neither null nor a mapping.
+func lookup(root *yaml.Node, path ...string) (*yaml.Node, string) {
+	n := root
+	for depth := 0; ; depth++ {
 		n = deref(n)
-		if n.Kind != yaml.MappingNode {
-			return nil
+		switch {
+		case n.Kind == yaml.ScalarNode && n.ShortTag() == "!!null":
+			return nil, ""
+		case n.Kind != yaml.MappingNode:
+			what := "the YAML document"
+			if depth > 0 {
+				what = fmt.Sprintf("%q", strings.Join(path[:depth], "."))
+			}
+			return nil, fmt.Sprintf("%s must be a map, got %s", what, kindName(n.Kind))
+		case depth == len(path):
+			return n, ""
 		}
 		var next *yaml.Node
 		for i := 0; i+1 < len(n.Content); i += 2 {
-			if deref(n.Content[i]).Value == key {
+			if k := deref(n.Content[i]); k.Kind == yaml.ScalarNode && k.Value == path[depth] {
 				next = n.Content[i+1]
 			}
 		}
 		if next == nil {
-			return nil
+			return nil, ""
 		}
 		n = next
 	}
-	n = deref(n)
-	if n.Kind != yaml.MappingNode {
-		return nil
+}
+
+func kindName(k yaml.Kind) string {
+	switch k {
+	case yaml.SequenceNode:
+		return "sequence"
+	case yaml.ScalarNode:
+		return "scalar"
+	default:
+		return "other"
 	}
-	return n
 }
 
 // deref follows YAML aliases (`*name`) to the anchored node.
