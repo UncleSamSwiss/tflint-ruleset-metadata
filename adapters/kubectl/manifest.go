@@ -17,6 +17,7 @@ import (
 	"github.com/zclconf/go-cty/cty/convert"
 	"gopkg.in/yaml.v3"
 
+	"github.com/UncleSamSwiss/tflint-ruleset-metadata/adapters/internal/k8s"
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/core"
 )
 
@@ -27,19 +28,16 @@ const ResourceType = "kubectl_manifest"
 // ManifestAdapter reads one field of metadata (annotations or labels) from the
 // YAML in a kubectl_manifest's yaml_body.
 type ManifestAdapter struct {
-	field    string
-	singular string
+	field k8s.Field
 }
 
 var _ core.Adapter = ManifestAdapter{}
 
 // AnnotationsAdapter reads metadata.annotations.
-func AnnotationsAdapter() ManifestAdapter {
-	return ManifestAdapter{field: "annotations", singular: "annotation"}
-}
+func AnnotationsAdapter() ManifestAdapter { return ManifestAdapter{field: k8s.Annotations} }
 
 // LabelsAdapter reads metadata.labels.
-func LabelsAdapter() ManifestAdapter { return ManifestAdapter{field: "labels", singular: "label"} }
+func LabelsAdapter() ManifestAdapter { return ManifestAdapter{field: k8s.Labels} }
 
 // NewAnnotationsRule returns the metadata_kubectl_annotations rule.
 func NewAnnotationsRule() *core.Rule {
@@ -51,11 +49,9 @@ func NewLabelsRule() *core.Rule {
 	return core.NewRule(LabelsAdapter())
 }
 
-func (a ManifestAdapter) RuleName() string { return "metadata_kubectl_" + a.field }
+func (a ManifestAdapter) RuleName() string { return "metadata_kubectl_" + a.field.Name }
 
-func (a ManifestAdapter) Kind() core.Kind {
-	return core.Kind{Singular: a.singular, Container: "metadata." + a.field}
-}
+func (a ManifestAdapter) Kind() core.Kind { return a.field.Kind }
 
 func (ManifestAdapter) SupportedTypes() []string { return []string{ResourceType} }
 
@@ -72,7 +68,7 @@ func (a ManifestAdapter) Extract(runner tflint.Runner, resource *hclext.Block) (
 	// fallback when parts of x are unknown.
 	if call, diags := hcl.ExprCall(attr.Expr); !diags.HasErrors() && call.Name == "yamlencode" && len(call.Arguments) == 1 {
 		if fc, ok := attr.Expr.(*hclsyntax.FunctionCallExpr); !ok || !fc.ExpandFinal {
-			return core.ReadMapAt(runner, call.Arguments[0], "metadata", a.field)
+			return core.ReadMapAt(runner, call.Arguments[0], "metadata", a.field.Name)
 		}
 	}
 	val, err := core.Evaluate(runner, attr.Expr)
@@ -107,7 +103,7 @@ func (a ManifestAdapter) fromYAML(body string, rng hcl.Range) (core.Metadata, er
 	if len(docs) == 0 {
 		return md, nil
 	}
-	fields, invalid := lookup(docs[0], "metadata", a.field)
+	fields, invalid := lookup(docs[0], "metadata", a.field.Name)
 	if invalid != "" {
 		md.Invalid = invalid
 		return md, nil
@@ -118,7 +114,7 @@ func (a ManifestAdapter) fromYAML(body string, rng hcl.Range) (core.Metadata, er
 	for i := 0; i+1 < len(fields.Content); i += 2 {
 		key := deref(fields.Content[i])
 		if key.Kind != yaml.ScalarNode {
-			md.Invalid = fmt.Sprintf("%q has a key that isn't a scalar, at YAML line %d", "metadata."+a.field, key.Line)
+			md.Invalid = fmt.Sprintf("%q has a key that isn't a scalar, at YAML line %d", a.field.Kind.Container, key.Line)
 			return md, nil
 		}
 		md.Entries[key.Value] = core.Value{Value: scalar(fields.Content[i+1]), Range: rng}

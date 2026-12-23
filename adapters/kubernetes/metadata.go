@@ -9,6 +9,7 @@ import (
 	"github.com/terraform-linters/tflint-plugin-sdk/hclext"
 	"github.com/terraform-linters/tflint-plugin-sdk/tflint"
 
+	"github.com/UncleSamSwiss/tflint-ruleset-metadata/adapters/internal/k8s"
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/core"
 	"github.com/UncleSamSwiss/tflint-ruleset-metadata/schemas"
 )
@@ -17,9 +18,7 @@ const manifestType = "kubernetes_manifest"
 
 // MetadataAdapter reads one metadata attribute (annotations or labels).
 type MetadataAdapter struct {
-	// field is the attribute inside metadata: "annotations" or "labels".
-	field string
-	kind  core.Kind
+	field k8s.Field
 	types func() []string
 }
 
@@ -27,25 +26,17 @@ var _ core.Adapter = MetadataAdapter{}
 
 // NewAnnotationsRule returns the metadata_kubernetes_annotations rule.
 func NewAnnotationsRule() *core.Rule {
-	return core.NewRule(MetadataAdapter{
-		field: "annotations",
-		kind:  core.Kind{Singular: "annotation", Container: "metadata.annotations"},
-		types: schemas.KubernetesAnnotations,
-	})
+	return core.NewRule(MetadataAdapter{field: k8s.Annotations, types: schemas.KubernetesAnnotations})
 }
 
 // NewLabelsRule returns the metadata_kubernetes_labels rule.
 func NewLabelsRule() *core.Rule {
-	return core.NewRule(MetadataAdapter{
-		field: "labels",
-		kind:  core.Kind{Singular: "label", Container: "metadata.labels"},
-		types: schemas.KubernetesLabels,
-	})
+	return core.NewRule(MetadataAdapter{field: k8s.Labels, types: schemas.KubernetesLabels})
 }
 
-func (a MetadataAdapter) RuleName() string { return "metadata_kubernetes_" + a.field }
+func (a MetadataAdapter) RuleName() string { return "metadata_kubernetes_" + a.field.Name }
 
-func (a MetadataAdapter) Kind() core.Kind { return a.kind }
+func (a MetadataAdapter) Kind() core.Kind { return a.field.Kind }
 
 func (a MetadataAdapter) SupportedTypes() []string { return a.types() }
 
@@ -56,7 +47,7 @@ func (a MetadataAdapter) Schema() *hclext.BodySchema {
 		Attributes: []hclext.AttributeSchema{{Name: "manifest"}},
 		Blocks: []hclext.BlockSchema{{
 			Type: "metadata",
-			Body: &hclext.BodySchema{Attributes: []hclext.AttributeSchema{{Name: a.field}}},
+			Body: &hclext.BodySchema{Attributes: []hclext.AttributeSchema{{Name: a.field.Name}}},
 		}},
 	}
 }
@@ -67,7 +58,7 @@ func (a MetadataAdapter) Extract(runner tflint.Runner, resource *hclext.Block) (
 		if !ok {
 			return core.Metadata{Missing: true}, nil
 		}
-		return core.ReadMapAt(runner, attr.Expr, "metadata", a.field)
+		return core.ReadMapAt(runner, attr.Expr, "metadata", a.field.Name)
 	}
 
 	// The provider allows exactly one metadata block.
@@ -75,7 +66,7 @@ func (a MetadataAdapter) Extract(runner tflint.Runner, resource *hclext.Block) (
 		if b.Type != "metadata" {
 			continue
 		}
-		if attr, ok := b.Body.Attributes[a.field]; ok {
+		if attr, ok := b.Body.Attributes[a.field.Name]; ok {
 			return core.ReadMapAt(runner, attr.Expr)
 		}
 	}
