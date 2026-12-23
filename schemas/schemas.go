@@ -22,6 +22,8 @@ var lists embed.FS
 
 // Well-known list names.
 const (
+	// AwsTags: the aws resource types with a top-level `tags` map attribute.
+	AwsTags = "aws_tags"
 	// AzurermTags: the azurerm resource types with a top-level `tags` attribute.
 	AzurermTags = "azurerm_tags"
 	// KubernetesAnnotations: the kubernetes resource types whose top-level `metadata`

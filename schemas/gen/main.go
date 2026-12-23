@@ -41,6 +41,16 @@ var providers = []Provider{
 		}},
 	},
 	{
+		Source: "hashicorp/aws",
+		// Types with list-shaped tags (e.g. aws_autoscaling_group's `tag {}` blocks)
+		// aren't Supported Types.
+		Lists: []List{{
+			File:        "aws_tags.txt",
+			Description: "Supported Types of metadata_aws_tags: aws resource types with a top-level `tags` map attribute.",
+			Select:      HasMapAttribute("tags"),
+		}},
+	},
+	{
 		Source: "hashicorp/kubernetes",
 		// kubernetes_manifest's `manifest` is a dynamic attribute, so its metadata isn't
 		// visible in the schema.

@@ -138,6 +138,53 @@
           "block": {"attributes": {"tags": {"type": ["map", "string"], "optional": true}}}
         }
       }
+    },
+    "registry.terraform.io/hashicorp/aws": {
+      "resource_schemas": {
+        "aws_s3_bucket": {
+          "version": 0,
+          "block": {"attributes": {
+            "bucket": {"type": "string", "optional": true},
+            "tags": {"type": ["map", "string"], "optional": true},
+            "tags_all": {"type": ["map", "string"], "optional": true, "computed": true}
+          }}
+        },
+        "aws_inspector_resource_group": {
+          "version": 0,
+          "block": {"attributes": {"tags": {"type": ["map", "string"], "required": true}}}
+        },
+        "aws_list_shaped": {
+          "version": 0,
+          "block": {"attributes": {"tags": {"type": ["list", ["object", {"key": "string", "value": "string"}]], "optional": true}}}
+        },
+        "aws_autoscaling_group": {
+          "version": 0,
+          "block": {
+            "attributes": {"name": {"type": "string", "optional": true}},
+            "block_types": {"tag": {"nesting_mode": "set", "block": {"attributes": {
+              "key": {"type": "string", "required": true},
+              "value": {"type": "string", "required": true}
+            }}}}
+          }
+        },
+        "aws_devopsguru_resource_collection": {
+          "version": 0,
+          "block": {
+            "attributes": {"type": {"type": "string", "required": true}},
+            "block_types": {"tags": {"nesting_mode": "list", "block": {"attributes": {"app_boundary_key": {"type": "string", "required": true}}}}}
+          }
+        },
+        "aws_iam_role_policy_attachment": {
+          "version": 0,
+          "block": {"attributes": {"role": {"type": "string", "required": true}}}
+        }
+      },
+      "data_source_schemas": {
+        "aws_vpc": {
+          "version": 0,
+          "block": {"attributes": {"tags": {"type": ["map", "string"], "optional": true}}}
+        }
+      }
     }
   }
 }

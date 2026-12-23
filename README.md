@@ -1,8 +1,8 @@
 # tflint-ruleset-metadata
 
-A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys **and values** on Terraform resources: Azure tags, and Kubernetes annotations and labels. An expected value can be a fixed string, `*` (any value), or `{{ module_dir }}`, the directory of the module being linted.
+A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys **and values** on Terraform resources: AWS and Azure tags, and Kubernetes annotations and labels. An expected value can be a fixed string, `*` (any value), or `{{ module_dir }}`, the directory of the module being linted.
 
-Supported providers: `hashicorp/azurerm`, `hashicorp/kubernetes`, and kubectl (`alekc/kubectl` and `gavinbunney/kubectl`). Terms such as Required Entry, Violation and Unresolved are defined in [GLOSSARY.md](GLOSSARY.md); design decisions are recorded in [docs/adr/](docs/adr).
+Supported providers: `hashicorp/aws`, `hashicorp/azurerm`, `hashicorp/kubernetes`, and kubectl (`alekc/kubectl` and `gavinbunney/kubectl`). Terms such as Required Entry, Violation and Unresolved are defined in [GLOSSARY.md](GLOSSARY.md); design decisions are recorded in [docs/adr/](docs/adr).
 
 ## Installation
 
@@ -29,7 +29,7 @@ tflint --recursive --config="$PWD/.tflint.hcl"
 
 ## Example configuration
 
-A complete `.tflint.hcl` that enables all five rules. Copy it, then change the Required Entries to your own:
+A complete `.tflint.hcl` that enables all six rules. Copy it, then change the Required Entries to your own:
 
 ```hcl
 plugin "metadata" {
@@ -42,6 +42,16 @@ plugin "metadata" {
   base_dir = "terraform"
   # Optional: "skip" (default) or "error" for modules outside base_dir.
   outside_base_dir = "skip"
+}
+
+rule "metadata_aws_tags" {
+  enabled = true
+  required = {
+    project         = "MyProject"
+    owner           = "*"
+    "terraform-dir" = "{{ module_dir }}"
+  }
+  exclude = ["aws_s3_bucket"]
 }
 
 rule "metadata_azurerm_tags" {
@@ -100,6 +110,7 @@ If `{{ module_dir }}` is used, `base_dir` is relative (or unset) and no `.git` i
 
 | Rule | Checks | Where the metadata is read |
 |---|---|---|
+| `metadata_aws_tags` | `aws_*` resource types with a top-level `tags` map attribute | `tags = { ... }` |
 | `metadata_azurerm_tags` | `azurerm_*` resource types with a top-level `tags` attribute | `tags = { ... }` |
 | `metadata_kubernetes_annotations` | `kubernetes_*` resource types whose top-level `metadata` block has `annotations`, and `kubernetes_manifest` | `metadata { annotations = { ... } }`; `manifest.metadata.annotations` |
 | `metadata_kubernetes_labels` | `kubernetes_*` resource types whose top-level `metadata` block has `labels`, and `kubernetes_manifest` | `metadata { labels = { ... } }`; `manifest.metadata.labels` |
@@ -148,6 +159,10 @@ Each unsatisfied Required Entry is its own issue:
 
 For Kubernetes and kubectl the messages say `annotation` / `label` and `metadata.annotations` / `metadata.labels` instead. A Wildcard Value shows as `tag "owner" (any value)`.
 
+### metadata_aws_tags
+
+Checks `tags` on `hashicorp/aws` resources. Only types whose top-level `tags` is a map attribute are Supported Types: types with list-shaped tags, such as the `tag {}` blocks of `aws_autoscaling_group`, are not checked. The computed `tags_all` is never read, and neither is the provider's `ignore_tags`. The provider's `default_tags` are not taken into account yet.
+
 ### metadata_azurerm_tags
 
 Checks `tags` on `hashicorp/azurerm` resources. Types without a `tags` attribute in the provider schema, such as `azurerm_role_assignment` or `azurerm_storage_container`, are not checked.
@@ -170,6 +185,7 @@ Check `metadata.annotations` / `metadata.labels` in the `yaml_body` of `kubectl_
 
 The plugin only checks resource types that can carry the Metadata Kind: a missing `tags` attribute could mean "forgotten" or "this type has no tags", and a linter can't tell which from the code. Instead of hand-written exempt lists, the lists are generated from the provider schemas (`terraform providers schema -json`) by [`schemas/gen`](schemas/gen) and embedded in the binary:
 
+- [`schemas/aws_tags.txt`](schemas/aws_tags.txt), from `hashicorp/aws`
 - [`schemas/azurerm_tags.txt`](schemas/azurerm_tags.txt), from `hashicorp/azurerm`
 - [`schemas/kubernetes_annotations.txt`](schemas/kubernetes_annotations.txt) and [`schemas/kubernetes_labels.txt`](schemas/kubernetes_labels.txt), from `hashicorp/kubernetes`, plus `kubernetes_manifest`
 

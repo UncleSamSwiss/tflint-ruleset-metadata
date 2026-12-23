@@ -51,6 +51,26 @@ func HasAttribute(name string) Selector {
 	}
 }
 
+// HasMapAttribute selects resource types with the named top-level attribute whose
+// type is a map, e.g. aws `tags`. List-shaped attributes and blocks of that name
+// don't count.
+func HasMapAttribute(name string) Selector {
+	return func(b Block) bool {
+		raw, ok := b.Attributes[name]
+		if !ok {
+			return false
+		}
+		var attr struct {
+			Type []json.RawMessage `json:"type"`
+		}
+		if json.Unmarshal(raw, &attr) != nil || len(attr.Type) == 0 {
+			return false
+		}
+		var kind string
+		return json.Unmarshal(attr.Type[0], &kind) == nil && kind == "map"
+	}
+}
+
 // HasBlockAttribute selects resource types with a top-level block named block that
 // has the named attribute, e.g. kubernetes `metadata { annotations }`. Nested blocks
 // of the same name (such as pod templates) don't count.
