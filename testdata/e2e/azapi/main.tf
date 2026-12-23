@@ -29,14 +29,35 @@ resource "azapi_resource" "subnet" {
   }
 }
 
-# An api-version newer than the plugin's data: judged by the newest known one.
+# An api-version newer than the plugin's data: judged by the newest known one, so it
+# receives the default_tags, here of the aliased provider block (wrong project).
 resource "azapi_resource" "future" {
-  type = "Microsoft.Resources/resourceGroups@2099-01-01"
-  name = "future"
+  type     = "Microsoft.Resources/resourceGroups@2099-01-01"
+  name     = "future"
+  provider = azapi.west
 }
 
 # The ARM Type isn't known without a plan, and no tags are set: Unresolved.
 resource "azapi_resource" "generic" {
   type = var.arm_type
   name = "generic"
+}
+
+# No tags: project comes from default_tags.
+resource "azapi_resource" "defaults" {
+  type = "Microsoft.Resources/resourceGroups@2024-03-01"
+  name = "defaults"
+}
+
+# body.tags replace default_tags as a whole, so project is missing.
+resource "azapi_resource" "own" {
+  type = "Microsoft.Resources/resourceGroups@2024-03-01"
+  name = "own"
+  body = {
+    tags = { owner = "me" }
+  }
+}
+
+module "child" {
+  source = "./modules/child"
 }

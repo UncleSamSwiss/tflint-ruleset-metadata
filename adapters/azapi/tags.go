@@ -1,6 +1,7 @@
 // Package azapi is the adapter for Azure/azapi resources, whose Metadata is the
 // `tags` of azapi_resource: the top-level `tags` attribute or `body.tags`, checked only
-// when the resource's ARM Type can carry tags.
+// when the resource's ARM Type can carry tags. The provider's `default_tags` are used
+// for a resource that sets neither.
 package azapi
 
 import (
@@ -93,4 +94,31 @@ func readTags(runner tflint.Runner, resource *hclext.Block) (core.Metadata, erro
 		return core.Metadata{Missing: true}, nil
 	}
 	return core.ReadMapAt(runner, body.Expr, "tags")
+}
+
+var _ core.DefaultsAdapter = TagsAdapter{}
+
+// ProviderDefaults reads `default_tags` from the provider block. azapi uses them only
+// for a resource that sets no tags, top-level or in `body` (whole-map precedence).
+func (TagsAdapter) ProviderDefaults() core.ProviderDefaults {
+	return core.ProviderDefaults{
+		Name:      "default_tags",
+		Providers: []string{"azapi"},
+		Schema:    &hclext.BodySchema{Attributes: []hclext.AttributeSchema{{Name: "default_tags"}}},
+		Read: func(runner tflint.Runner, provider *hclext.Block) (core.Metadata, error) {
+			attr, ok := provider.Body.Attributes["default_tags"]
+			if !ok {
+				return core.Metadata{Missing: true}, nil
+			}
+			md, err := core.ReadMapAt(runner, attr.Expr)
+			// azapi ignores empty default_tags.
+			if err == nil && !md.Incomplete && md.Invalid == "" && len(md.Entries) == 0 {
+				return core.Metadata{Missing: true}, nil
+			}
+			return md, err
+		},
+		// Extract skips the resources whose ARM Type can't carry tags.
+		Receives:   func(tflint.Runner, *hclext.Block) (bool, error) { return true, nil },
+		Precedence: core.WholeMap,
+	}
 }
