@@ -29,7 +29,14 @@ const (
 	AwsTagsDefaults = "aws_tags_defaults"
 	// AzurermTags: the azurerm resource types with a top-level `tags` attribute.
 	AzurermTags = "azurerm_tags"
-	// KubernetesAnnotations: the kubernetes resource types whose top-level `metadata`
+	// GoogleLabels: the google and google-beta resource types with a top-level
+	// `labels` map attribute.
+	GoogleLabels = "google_labels"
+	// GoogleLabelsDefaults: the Supported Types of metadata_google_labels that
+	// receive Provider Defaults (default_labels): those that also have
+	// `effective_labels`.
+	GoogleLabelsDefaults = "google_labels_defaults"
+	// KubernetesAnnotations:the kubernetes resource types whose top-level `metadata`
 	// block has `annotations`, plus kubernetes_manifest.
 	KubernetesAnnotations = "kubernetes_annotations"
 	// KubernetesLabels: the kubernetes resource types whose top-level `metadata`

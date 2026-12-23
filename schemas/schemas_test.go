@@ -103,6 +103,30 @@ func TestAwsTagsContainsTypesWithATagsMapOnly(t *testing.T) {
 	}
 }
 
+func TestGoogleLabelsIsTheUnionOfGoogleAndGoogleBeta(t *testing.T) {
+	got := set(schemas.Types(schemas.GoogleLabels))
+	defaults := set(schemas.Types(schemas.GoogleLabelsDefaults))
+	// google_api_gateway_api is google-beta only.
+	for _, typ := range []string{"google_storage_bucket", "google_compute_instance", "google_api_gateway_api", "google_cloud_identity_group"} {
+		if !got[typ] {
+			t.Errorf("%s has a labels map but is not a Supported Type", typ)
+		}
+	}
+	// google_deployment_manager_deployment has a `labels` block.
+	for _, typ := range []string{"google_deployment_manager_deployment", "google_project_iam_member"} {
+		if got[typ] {
+			t.Errorf("%s has no labels map but is a Supported Type", typ)
+		}
+	}
+	if !defaults["google_storage_bucket"] || !defaults["google_api_gateway_api"] {
+		t.Error("types with effective_labels must receive Provider Defaults")
+	}
+	// No effective_labels.
+	if defaults["google_cloud_identity_group"] {
+		t.Error("google_cloud_identity_group must not receive Provider Defaults")
+	}
+}
+
 func TestAzurermTagsContainsTypesWithTags(t *testing.T) {
 	got := set(schemas.Types(schemas.AzurermTags))
 	for _, typ := range []string{

@@ -1,8 +1,8 @@
 # tflint-ruleset-metadata
 
-A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys **and values** on Terraform resources: AWS and Azure tags, and Kubernetes annotations and labels. An expected value can be a fixed string, `*` (any value), or `{{ module_dir }}`, the directory of the module being linted.
+A [TFLint](https://github.com/terraform-linters/tflint) plugin that requires specific metadata keys **and values** on Terraform resources: AWS and Azure tags, Google Cloud labels, and Kubernetes annotations and labels. An expected value can be a fixed string, `*` (any value), or `{{ module_dir }}`, the directory of the module being linted.
 
-Supported providers: `hashicorp/aws`, `hashicorp/azurerm`, `hashicorp/kubernetes`, and kubectl (`alekc/kubectl` and `gavinbunney/kubectl`). Terms such as Required Entry, Violation and Unresolved are defined in [GLOSSARY.md](GLOSSARY.md); design decisions are recorded in [docs/adr/](docs/adr).
+Supported providers: `hashicorp/aws`, `hashicorp/azurerm`, `hashicorp/google`, `hashicorp/google-beta`, `hashicorp/kubernetes`, and kubectl (`alekc/kubectl` and `gavinbunney/kubectl`). Terms such as Required Entry, Violation and Unresolved are defined in [GLOSSARY.md](GLOSSARY.md); design decisions are recorded in [docs/adr/](docs/adr).
 
 ## Installation
 
@@ -54,6 +54,15 @@ rule "metadata_aws_tags" {
     "terraform-dir" = "{{ module_dir }}"
   }
   exclude = ["aws_s3_bucket"]
+}
+
+rule "metadata_google_labels" {
+  enabled = true
+  # GCP label keys and values are lowercase.
+  required = {
+    project = "myproject"
+    owner   = "*"
+  }
 }
 
 rule "metadata_azurerm_tags" {
@@ -115,6 +124,7 @@ If `{{ module_dir }}` is used, `base_dir` is relative (or unset) and no `.git` i
 |---|---|---|
 | `metadata_aws_tags` | `aws_*` resource types with a top-level `tags` map attribute | `tags = { ... }` |
 | `metadata_azurerm_tags` | `azurerm_*` resource types with a top-level `tags` attribute | `tags = { ... }` |
+| `metadata_google_labels` | `google_*` resource types of `hashicorp/google` or `hashicorp/google-beta` with a top-level `labels` map attribute | `labels = { ... }` |
 | `metadata_kubernetes_annotations` | `kubernetes_*` resource types whose top-level `metadata` block has `annotations`, and `kubernetes_manifest` | `metadata { annotations = { ... } }`; `manifest.metadata.annotations` |
 | `metadata_kubernetes_labels` | `kubernetes_*` resource types whose top-level `metadata` block has `labels`, and `kubernetes_manifest` | `metadata { labels = { ... } }`; `manifest.metadata.labels` |
 | `metadata_kubectl_annotations` | `kubectl_manifest` (`alekc/kubectl` and `gavinbunney/kubectl`) | `metadata.annotations` in `yaml_body` |
@@ -162,7 +172,7 @@ Each unsatisfied Required Entry is its own issue:
 | An entry is Unresolved | the value or map | `unresolved required tag "project" = "MyProject": its value is not known without a plan` |
 | A required key is absent and the Provider Defaults aren't visible | the metadata map, or the resource | `unresolved required tag "project" = "MyProject": the default_tags of provider "aws" are not visible in this module (unseen_provider_defaults = "unresolved")` |
 
-For Kubernetes and kubectl the messages say `annotation` / `label` and `metadata.annotations` / `metadata.labels` instead. A Wildcard Value shows as `tag "owner" (any value)`.
+For Google Cloud the messages say `label` and `labels` instead; for Kubernetes and kubectl they say `annotation` / `label` and `metadata.annotations` / `metadata.labels`. A Wildcard Value shows as `tag "owner" (any value)`.
 
 ### metadata_aws_tags
 
@@ -171,6 +181,10 @@ Checks `tags` on `hashicorp/aws` resources. Only types whose top-level `tags` is
 ### metadata_azurerm_tags
 
 Checks `tags` on `hashicorp/azurerm` resources. Types without a `tags` attribute in the provider schema, such as `azurerm_role_assignment` or `azurerm_storage_container`, are not checked.
+
+### metadata_google_labels
+
+Checks `labels` on `hashicorp/google` and `hashicorp/google-beta` resources with one rule: the Supported Types are the types of either provider whose top-level `labels` is a map attribute. Types with a `labels` block, such as `google_deployment_manager_deployment`, are not checked. The computed `effective_labels` and `terraform_labels` are never read. The `default_labels` of `provider "google"` and `provider "google-beta"` blocks count for the types that receive them: see [Provider Defaults](#provider-defaults). A resource uses a `google-beta` block only with an explicit `provider = google-beta` (or `google-beta.<alias>`); without a `provider` argument it uses the unaliased `provider "google"` block.
 
 ### metadata_kubernetes_annotations, metadata_kubernetes_labels
 
@@ -192,16 +206,17 @@ The plugin only checks resource types that can carry the Metadata Kind: a missin
 
 - [`schemas/aws_tags.txt`](schemas/aws_tags.txt) and [`schemas/aws_tags_defaults.txt`](schemas/aws_tags_defaults.txt) (those that receive Provider Defaults), from `hashicorp/aws`
 - [`schemas/azurerm_tags.txt`](schemas/azurerm_tags.txt), from `hashicorp/azurerm`
+- [`schemas/google_labels.txt`](schemas/google_labels.txt) and [`schemas/google_labels_defaults.txt`](schemas/google_labels_defaults.txt) (those that receive Provider Defaults), from both `hashicorp/google` and `hashicorp/google-beta`
 - [`schemas/kubernetes_annotations.txt`](schemas/kubernetes_annotations.txt) and [`schemas/kubernetes_labels.txt`](schemas/kubernetes_labels.txt), from `hashicorp/kubernetes`, plus `kubernetes_manifest`
 
 The first line of each file names the provider version it was generated from (pinned in [`schemas/gen/versions.txt`](schemas/gen/versions.txt)). A weekly job raises the pins to the latest provider versions and regenerates the lists; resource types added in later provider versions are checked from the next plugin release on. Use `exclude` for Supported Types you don't want checked.
 
 ## Provider Defaults
 
-Some providers set metadata for every resource on the provider block: aws `default_tags { tags = { ... } }`. A rule for such a provider judges the metadata the resource will actually end up with ([ADR-0005](docs/adr/0005-provider-defaults-merged-into-resource-metadata.md)):
+Some providers set metadata for every resource on the provider block: aws `default_tags { tags = { ... } }`, google and google-beta `default_labels = { ... }`. A rule for such a provider judges the metadata the resource will actually end up with ([ADR-0005](docs/adr/0005-provider-defaults-merged-into-resource-metadata.md)):
 
-- The provider block is the one named by the resource's `provider` argument (`provider = aws.west` uses the `aws` block with `alias = "west"`), or otherwise the unaliased `provider "aws"` block.
-- Only Supported Types that receive Provider Defaults get them (for aws, the types that also have the computed `tags_all`; listed in `schemas/aws_tags_defaults.txt`). Other Supported Types, such as `aws_inspector_resource_group`, are judged on their own `tags` only.
+- The provider block is the one named by the resource's `provider` argument (`provider = aws.west` uses the `aws` block with `alias = "west"`), or otherwise the unaliased block named by the resource type's prefix (`provider "aws"`, `provider "google"`). So a google resource uses `provider "google-beta"` only with `provider = google-beta` or `google-beta.<alias>`.
+- Only Supported Types that receive Provider Defaults get them: for aws, the types that also have the computed `tags_all` (listed in `schemas/aws_tags_defaults.txt`); for google, those that also have `effective_labels` (`schemas/google_labels_defaults.txt`). Other Supported Types, such as `aws_inspector_resource_group` or `google_cloud_identity_group`, are judged on their own metadata only.
 - The resource's own entry wins over a default with the same key, so a wrong value on the resource is a Violation even if the default is right.
 - A wrong default is reported at the resource's `tags`, or at the resource if it has none, since the issue is about what that resource gets.
 - Unknown or partly unknown defaults (`default_tags { tags = var.tags }`) work like an unknown `merge()` argument (see [Unknown values](#unknown-values)): known defaults are still checked, and an absent key is Unresolved.

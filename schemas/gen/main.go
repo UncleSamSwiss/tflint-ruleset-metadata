@@ -59,6 +59,29 @@ var providers = []Provider{
 		},
 	},
 	{
+		Source: "hashicorp/google",
+		// One rule covers google and google-beta, so both lists are unions.
+		Lists: []List{
+			{
+				File:        "google_labels.txt",
+				Description: "Supported Types of metadata_google_labels: google and google-beta resource types with a top-level `labels` map attribute.",
+				Select:      HasMapAttribute("labels"),
+				Also:        []string{"hashicorp/google-beta"},
+			},
+			{
+				// The provider merges default_labels into `effective_labels` (ADR-0005).
+				File:        "google_labels_defaults.txt",
+				Description: "Supported Types of metadata_google_labels that receive Provider Defaults (default_labels): they also have `effective_labels`.",
+				Select:      All(HasMapAttribute("labels"), HasAttribute("effective_labels")),
+				Also:        []string{"hashicorp/google-beta"},
+			},
+		},
+	},
+	{
+		// Its types are in the google lists.
+		Source: "hashicorp/google-beta",
+	},
+	{
 		Source: "hashicorp/kubernetes",
 		// kubernetes_manifest's `manifest` is a dynamic attribute, so its metadata isn't
 		// visible in the schema.
