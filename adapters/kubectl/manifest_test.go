@@ -2,6 +2,7 @@ package kubectl_test
 
 import (
 	"fmt"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -440,10 +441,13 @@ resource "kubectl_manifest" "cm" {
 }
 
 func TestManifestModuleDir(t *testing.T) {
+	// A real temp dir, so base_dir is absolute on every OS (Windows has no "/repo").
+	base := filepath.ToSlash(t.TempDir())
+	module := filepath.Join(base, "apps", "web")
 	runCases(t, []testCase{
 		{
 			name:   "correct",
-			config: "base_dir = \"/repo\"\n  required = { \"example.com/dir\" = \"{{ module_dir }}\" }",
+			config: "base_dir = \"" + base + "\"\n  required = { \"example.com/dir\" = \"{{ module_dir }}\" }",
 			main: `
 resource "kubectl_manifest" "cm" {
   yaml_body = <<-YAML
@@ -455,7 +459,7 @@ resource "kubectl_manifest" "cm" {
 		},
 		{
 			name:   "wrong",
-			config: "base_dir = \"/repo\"\n  required = { \"example.com/dir\" = \"{{ module_dir }}\" }",
+			config: "base_dir = \"" + base + "\"\n  required = { \"example.com/dir\" = \"{{ module_dir }}\" }",
 			main: `
 resource "kubectl_manifest" "cm" {
   yaml_body = yamlencode({ metadata = { {{field}} = { "example.com/dir" = "apps" } } })
@@ -465,6 +469,6 @@ resource "kubectl_manifest" "cm" {
 			},
 		},
 	}, func(k kind) *core.Rule {
-		return k.newRule().WithModuleLocator(func(tflint.Runner, string) (string, error) { return "/repo/apps/web", nil })
+		return k.newRule().WithModuleLocator(func(tflint.Runner, string) (string, error) { return module, nil })
 	})
 }
