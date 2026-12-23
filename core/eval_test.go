@@ -106,6 +106,29 @@ resource "x" "y" {
 			want: `incomplete=true @4,14-4,42`,
 		},
 		{
+			name: "outer level open, correct key present",
+			src: `
+variable "u" {}
+resource "x" "y" {
+  manifest = { metadata = merge({ annotations = { a = "1" } }, var.u) }
+}`,
+			want: `a="1" @4,55-4,58
+incomplete=true @4,49-4,60`,
+		},
+		{
+			name: "traversal of a local through an open level",
+			src: `
+variable "u" {}
+locals {
+  m = merge({ inner = { metadata = { annotations = { a = "1" } } } }, var.u)
+}
+resource "x" "y" {
+  manifest = local.m.inner
+}`,
+			want: `a="1" @7,14-7,27
+incomplete=true @7,14-7,27`,
+		},
+		{
 			name: "intermediate key absent from fully known metadata",
 			src: `
 variable "u" {}

@@ -231,6 +231,9 @@ func (r *resolver) local(n *node, t hcl.Traversal) (*mapView, error) {
 	defer delete(r.visiting, attr.Name)
 
 	cur := &node{expr: expr, rng: n.rng, pinned: true}
+	// open: a level passed on the way is open, so an unknown part could replace
+	// what the traversal finds below it (merge() is shallow).
+	open := false
 	for _, step := range t[2:] {
 		var key string
 		switch s := step.(type) {
@@ -248,13 +251,19 @@ func (r *resolver) local(n *node, t hcl.Traversal) (*mapView, error) {
 		if err != nil || !m.isMap {
 			return nil, err
 		}
+		open = open || m.open
 		next, ok := m.fields[key]
 		if !ok {
 			return nil, nil
 		}
 		cur = next
 	}
-	return r.asMap(cur)
+	m, err := r.asMap(cur)
+	if err != nil || !open || m.unknown || !m.isMap || m.open {
+		return m, err
+	}
+	// Copy: the view of cur may be shared with other references.
+	return &mapView{isMap: true, fields: m.fields, open: true}, nil
 }
 
 // findLocal returns the expression of local NAME, or nil if there is none.
