@@ -31,6 +31,7 @@ type ruleConfig struct {
 	Severity               string            `hclext:"severity,optional"`
 	Unresolved             string            `hclext:"unresolved,optional"`
 	Exclude                []string          `hclext:"exclude,optional"`
+	ExcludeARMTypes        []string          `hclext:"exclude_arm_types,optional"`
 	BaseDir                string            `hclext:"base_dir,optional"`
 	OutsideBaseDir         string            `hclext:"outside_base_dir,optional"`
 	UnseenProviderDefaults string            `hclext:"unseen_provider_defaults,optional"`
@@ -122,6 +123,9 @@ type Settings struct {
 	// Exclude lists the Excluded Types, as configured. The rule validates them against
 	// its Supported Types.
 	Exclude []string
+	// ExcludeARMTypes lists the ARM Types to skip, as configured. Only rules whose
+	// adapter is an ARMTypesAdapter accept the option; the adapter validates them.
+	ExcludeARMTypes []string
 	// PluginSettings are the plugin-block options, overridden by the rule's own.
 	PluginSettings
 }
@@ -206,6 +210,7 @@ func parseConfig(raw ruleConfig, plugin PluginSettings) (*Settings, error) {
 	}
 	s.Severity = sev
 	s.Exclude = raw.Exclude
+	s.ExcludeARMTypes = raw.ExcludeARMTypes
 
 	if s.OnUnresolved, err = parseUnresolvedPolicy(raw.Unresolved); err != nil {
 		return nil, err

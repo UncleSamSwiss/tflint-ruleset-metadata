@@ -13,9 +13,12 @@ import (
 )
 
 // TagsAdapter reads the tags of azapi_resource resources.
-type TagsAdapter struct{}
+type TagsAdapter struct {
+	// excluded holds the excluded ARM Types (exclude_arm_types).
+	excluded armTypeSet
+}
 
-var _ core.Adapter = TagsAdapter{}
+var _ core.ARMTypesAdapter = TagsAdapter{}
 
 // NewTagsRule returns the metadata_azapi_tags rule.
 func NewTagsRule() *core.Rule { return core.NewRule(TagsAdapter{}) }
@@ -34,7 +37,17 @@ func (TagsAdapter) Schema() *hclext.BodySchema {
 // and whose ARM Type isn't known.
 const unknownTypeReason = `"type" is not known without a plan, so whether its ARM Type can carry tags is unknown`
 
-func (TagsAdapter) Extract(runner tflint.Runner, resource *hclext.Block) (core.Metadata, error) {
+// ExcludeARMTypes returns the adapter, but skipping resources of the given ARM Types.
+func (a TagsAdapter) ExcludeARMTypes(armTypes []string) (core.Adapter, error) {
+	excluded, err := newARMTypeSet(armTypes)
+	if err != nil {
+		return nil, err
+	}
+	a.excluded = excluded
+	return a, nil
+}
+
+func (a TagsAdapter) Extract(runner tflint.Runner, resource *hclext.Block) (core.Metadata, error) {
 	// azapi requires `type`; without one (or with a known non-string) there is
 	// nothing to check.
 	typ, ok := resource.Body.Attributes["type"]
@@ -46,7 +59,7 @@ func (TagsAdapter) Extract(runner tflint.Runner, resource *hclext.Block) (core.M
 		return core.Metadata{}, err
 	}
 	typeKnown := val.IsWhollyKnown()
-	if typeKnown && (val.IsNull() || val.Type() != cty.String || !canCarryTags(val.AsString())) {
+	if typeKnown && (val.IsNull() || val.Type() != cty.String || !canCarryTags(val.AsString()) || a.excluded.has(val.AsString())) {
 		return core.Metadata{Skip: true}, nil
 	}
 
