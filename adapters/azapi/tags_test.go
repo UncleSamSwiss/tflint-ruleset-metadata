@@ -250,6 +250,103 @@ rule "metadata_azapi_tags" {
 	}
 }
 
+func TestTagsExcludeARMTypes(t *testing.T) {
+	const main = `
+resource "azapi_resource" "rg" {
+  type = "Microsoft.Resources/resourceGroups@2024-03-01"
+}
+
+resource "azapi_resource" "rg_old" {
+  type = "Microsoft.Resources/resourceGroups@2021-04-01"
+}
+
+resource "azapi_resource" "nsg" {
+  type = "Microsoft.Network/networkSecurityGroups@2024-05-01"
+}`
+	rgMissing := violation(`missing tags: required tag "project" = "MyProject"`, 2, 1, 31)
+	rgOldMissing := violation(`missing tags: required tag "project" = "MyProject"`, 6, 1, 35)
+	nsgMissing := violation(`missing tags: required tag "project" = "MyProject"`, 10, 1, 32)
+	cases := []struct {
+		name    string
+		exclude string
+		want    []rt.Issue
+	}{
+		{
+			name:    "without @version, every api-version of the type is skipped",
+			exclude: `["Microsoft.Resources/resourceGroups"]`,
+			want:    []rt.Issue{nsgMissing},
+		},
+		{
+			name:    "with @version, only that api-version is skipped",
+			exclude: `["Microsoft.Resources/resourceGroups@2021-04-01"]`,
+			want:    []rt.Issue{rgMissing, nsgMissing},
+		},
+		{
+			name:    "comparison ignores case",
+			exclude: `["MICROSOFT.network/NetworkSecurityGroups", "microsoft.resources/resourcegroups@2024-03-01"]`,
+			want:    []rt.Issue{rgOldMissing},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := rt.Run(t, azapi.NewTagsRule(), map[string]string{
+				".tflint.hcl": `
+rule "metadata_azapi_tags" {
+  enabled           = true
+  required          = { project = "MyProject" }
+  exclude_arm_types = ` + tc.exclude + `
+}`,
+				"main.tf": main,
+			})
+			if err != nil {
+				t.Fatalf("unexpected error: %s", err)
+			}
+			rt.AssertIssues(t, tc.want, got)
+		})
+	}
+}
+
+func TestTagsExcludeARMTypesConfigErrors(t *testing.T) {
+	cases := []struct {
+		name    string
+		exclude string
+		wantErr string
+	}{
+		{
+			name:    "a type with a typo",
+			exclude: `["Microsoft.Resources/resourceGroups", "Microsoft.Resources/resourceGrups"]`,
+			wantErr: `metadata_azapi_tags: "exclude_arm_types": "Microsoft.Resources/resourceGrups" is not a known ARM Type of this rule`,
+		},
+		{
+			name:    "an api-version that isn't known",
+			exclude: `["Microsoft.Resources/resourceGroups@1999-01-01"]`,
+			wantErr: `metadata_azapi_tags: "exclude_arm_types": "Microsoft.Resources/resourceGroups@1999-01-01" is not a known ARM Type of this rule`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := rt.Run(t, azapi.NewTagsRule(), map[string]string{
+				".tflint.hcl": `
+rule "metadata_azapi_tags" {
+  enabled           = true
+  required          = { project = "MyProject" }
+  exclude_arm_types = ` + tc.exclude + `
+}`,
+				"main.tf": `
+resource "azapi_resource" "rg" {
+  type = "Microsoft.Resources/resourceGroups@2024-03-01"
+}`,
+			})
+			if err == nil || err.Error() != tc.wantErr {
+				t.Fatalf("want error %q, got %v", tc.wantErr, err)
+			}
+			if len(got) != 0 {
+				t.Fatalf("want no issues on a config error, got %v", got)
+			}
+		})
+	}
+}
+
 func TestTagsRuleIsOffByDefault(t *testing.T) {
 	if azapi.NewTagsRule().Enabled() {
 		t.Fatal("metadata_azapi_tags must be disabled by default")

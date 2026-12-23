@@ -56,6 +56,10 @@ func (r *Rule) Check(runner tflint.Runner) error {
 	for _, t := range checked {
 		supported[t] = true
 	}
+	adapter, err := r.adapterFor(settings)
+	if err != nil {
+		return err
+	}
 
 	// One request for all resources. ExpandModeNone reports count/for_each resources
 	// once per block instead of once per instance. Only `resource` blocks of the
@@ -88,7 +92,7 @@ func (r *Rule) Check(runner tflint.Runner) error {
 		if err != nil {
 			return fmt.Errorf("%s: %w", r.Name(), err)
 		}
-		md, err := r.adapter.Extract(runner, resource)
+		md, err := adapter.Extract(runner, resource)
 		if err != nil {
 			return err
 		}
@@ -200,6 +204,24 @@ func (r *Rule) checkedTypes(s *Settings) ([]string, error) {
 		}
 	}
 	return types, nil
+}
+
+// adapterFor returns the adapter that reads the resources, with the configured ARM
+// Types excluded. TFLint hands every rule the same options, so a rule without ARM
+// Types must reject `exclude_arm_types` itself.
+func (r *Rule) adapterFor(s *Settings) (Adapter, error) {
+	if len(s.ExcludeARMTypes) == 0 {
+		return r.adapter, nil
+	}
+	a, ok := r.adapter.(ARMTypesAdapter)
+	if !ok {
+		return nil, fmt.Errorf(`%s: "exclude_arm_types": this rule has no ARM Types`, r.Name())
+	}
+	excluding, err := a.ExcludeARMTypes(s.ExcludeARMTypes)
+	if err != nil {
+		return nil, fmt.Errorf(`%s: "exclude_arm_types": %w`, r.Name(), err)
+	}
+	return excluding, nil
 }
 
 // withSeverity returns the rule as seen by TFLint, but with the given severity.

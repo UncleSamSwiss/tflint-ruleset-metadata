@@ -1,6 +1,7 @@
 package azapi
 
 import (
+	"fmt"
 	"strings"
 	"sync"
 
@@ -26,6 +27,35 @@ var arm = sync.OnceValue(func() armData {
 	}
 	return d
 })
+
+// armTypeSet is a set of ARM Types, each "namespace/type" (every api-version) or
+// "namespace/type@api-version", lowercase.
+type armTypeSet map[string]bool
+
+// newARMTypeSet returns the set of armTypes. Each must be in the embedded data:
+// a known type, or a known api-version of one, ignoring case.
+func newARMTypeSet(armTypes []string) (armTypeSet, error) {
+	d := arm()
+	set := armTypeSet{}
+	for _, t := range armTypes {
+		lower := strings.ToLower(t)
+		typ, apiVersion, hasVersion := strings.Cut(lower, "@")
+		newest, known := d.newest[typ]
+		if !known || (hasVersion && !d.listed[lower] && apiVersion != newest) {
+			return nil, fmt.Errorf("%q is not a known ARM Type of this rule", t)
+		}
+		set[lower] = true
+	}
+	return set, nil
+}
+
+// has reports whether the set contains armType ("namespace/type@api-version"),
+// ignoring case.
+func (s armTypeSet) has(armType string) bool {
+	armType = strings.ToLower(armType)
+	typ, _, _ := strings.Cut(armType, "@")
+	return s[typ] || s[armType]
+}
 
 // canCarryTags reports whether the ARM Type armType ("namespace/type@api-version")
 // can carry tags. Case is ignored, as azapi does. An api-version newer than every

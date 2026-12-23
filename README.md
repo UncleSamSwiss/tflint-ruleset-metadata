@@ -69,8 +69,9 @@ rule "metadata_azurerm_tags" {
 }
 
 rule "metadata_azapi_tags" {
-  enabled  = true
-  required = { project = "MyProject" }
+  enabled           = true
+  required          = { project = "MyProject" }
+  exclude_arm_types = ["Microsoft.Network/networkSecurityGroups"] # ARM Types to skip
 }
 
 rule "metadata_kubernetes_annotations" {
@@ -132,13 +133,14 @@ Only `resource` blocks of the linted module are checked, not data sources or mod
 
 ### Rule options
 
-Every rule takes the same options:
+Every rule takes the same options, except `exclude_arm_types`:
 
 | Option | Default | Meaning |
 |---|---|---|
 | `enabled` | `false` | Turns the rule on. |
 | `required` | (required) | The Required Entries: a map of key to expected value. An enabled rule with an empty or missing `required` is a config error. Quote keys that aren't plain identifiers, such as `"example.com/dir"`. |
 | `exclude` | `[]` | Supported Types this rule should skip. Naming a type the rule doesn't check is a config error (`"exclude": "<type>" is not a Supported Type of this rule`), which catches typos. |
+| `exclude_arm_types` | `[]` | `metadata_azapi_tags` only: [ARM Types](#metadata_azapi_tags) this rule should skip, such as `["Microsoft.Network/networkSecurityGroups"]`. An entry without `@<api-version>` matches every api-version of the type; one with it matches only that api-version. Case is ignored. Naming an ARM Type that isn't in the embedded list is a config error (`"exclude_arm_types": "<type>" is not a known ARM Type of this rule`); other rules reject the option. |
 | `severity` | `"error"` | Severity of Violations: `"error"`, `"warning"` or `"notice"`. |
 | `unresolved` | `"warning"` | Severity of Unresolved entries (see [Unknown values](#unknown-values)): `"warning"`, `"error"`, or `"ignore"` to not report them. |
 | `base_dir` | from the plugin block | Overrides the plugin's `base_dir` for this rule. |
@@ -189,6 +191,7 @@ Whether a resource is checked depends on its ARM Type, the `type` argument (`<na
 - ARM Types are compared ignoring case, as azapi does.
 - An api-version newer than every api-version azapi knows of the type (newer than the plugin's data) is judged by the newest known api-version of that type. An unknown type, or an older api-version that isn't known, is skipped.
 - A `type` that isn't known without a plan (for example `type = var.type` in a wrapper module): tags the resource sets are checked as usual; if it sets none, every Required Entry is Unresolved, as the ARM Type may not carry tags at all.
+- An ARM Type listed in [`exclude_arm_types`](#rule-options) is skipped. `exclude` still takes only Terraform resource types.
 
 ### metadata_kubernetes_annotations, metadata_kubernetes_labels
 

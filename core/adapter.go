@@ -31,6 +31,15 @@ type Adapter interface {
 	Extract(runner tflint.Runner, resource *hclext.Block) (Metadata, error)
 }
 
+// ARMTypesAdapter is an Adapter whose resources have an ARM Type. Only rules with
+// such an adapter accept the `exclude_arm_types` option.
+type ARMTypesAdapter interface {
+	Adapter
+	// ExcludeARMTypes returns the adapter, but skipping resources of the given ARM
+	// Types. It returns an error, for the config, if one of them isn't known.
+	ExcludeARMTypes(armTypes []string) (Adapter, error)
+}
+
 // Kind describes a Metadata Kind for issue messages.
 type Kind struct {
 	// Singular names one entry, e.g. "tag", "annotation".
