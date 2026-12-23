@@ -200,11 +200,12 @@ An Unresolved entry is one that can be neither confirmed nor rejected without a 
 
 ## Development
 
-Go is pinned to 1.25 (newer Go breaks the SDK's gRPC dependency).
+Go is pinned to 1.25 by the `toolchain` line in `go.mod`: `golang.org/x/net` before v0.58.0, which the SDK's gRPC dependency pulls in, doesn't build with newer Go.
 
 ```sh
 make test     # unit tests, plus end-to-end tests if tflint is on PATH
 make e2e      # end-to-end tests only (e2e/, harness in internal/e2etest); requires tflint
+make build
 make install  # build and copy into ~/.tflint.d/plugins
 go generate ./schemas  # regenerate the Supported Types lists (needs terraform)
 ```
@@ -227,10 +228,10 @@ To bump a provider by hand, change its version in [`schemas/gen/versions.txt`](s
 
 ### Releasing
 
-Push a tag `vX.Y.Z` (or `vX.Y.Z-rc.N` for a pre-release). The `release` workflow builds static binaries with GoReleaser, using the Go version from `go.mod` like CI, attests `checksums.txt` and the zips, and then publishes the release. To check the release layout locally:
-
-```sh
-goreleaser release --snapshot --clean && scripts/check-dist.sh
-```
+Pushing a tag `vX.Y.Z` (or `vX.Y.Z-rc.N` for a pre-release) builds, attests and publishes a release. The steps, including how to check the release layout locally and that `tflint --init` installs and verifies a release, are in [docs/RELEASING.md](docs/RELEASING.md).
 
 `testdata/e2e/azurerm` is a fixture for running a local build with the real `tflint` binary (`TFLINT_PLUGIN_DIR=<dir with the binary> tflint --init && tflint`).
+
+## License
+
+[MPL-2.0](LICENSE)

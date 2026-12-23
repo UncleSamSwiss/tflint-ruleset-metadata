@@ -24,7 +24,7 @@ jobs:
       uses: actions/setup-go@v7.1.0
       with:
         # The toolchain directive in go.mod pins Go (1.25.x, the tflint-plugin-sdk's version:
-        # newer Go breaks the SDK's gRPC dependency, see #1). release.yml reads the same file.
+        # golang.org/x/net before v0.58.0 doesn't build with newer Go, see #1). release.yml reads the same file.
         go-version-file: go.mod
     - name: Check formatting
       if: runner.os == 'Linux'
