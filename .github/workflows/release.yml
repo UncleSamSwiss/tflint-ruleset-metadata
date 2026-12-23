@@ -32,7 +32,7 @@ jobs:
       with:
         fetch-depth: 0
     - name: Set up Nix
-      uses: ./.github/actions/nix
+      uses: $/.github/actions/nix
     - name: Run GoReleaser
       run: goreleaser release --clean
       env:

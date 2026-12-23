@@ -33,7 +33,7 @@ jobs:
     - name: Checkout
       uses: actions/checkout@v7.0.1
     - name: Set up Nix
-      uses: ./.github/actions/nix
+      uses: $/.github/actions/nix
     - name: Read the versions
       id: versions
       run: |
@@ -58,7 +58,7 @@ jobs:
     - name: Checkout
       uses: actions/checkout@v7.0.1
     - name: Set up Nix
-      uses: ./.github/actions/nix
+      uses: $/.github/actions/nix
     - name: Tool versions
       run: go version && tflint --version
     - name: Check formatting
@@ -118,7 +118,7 @@ jobs:
     - name: Checkout
       uses: actions/checkout@v7.0.1
     - name: Set up Nix
-      uses: ./.github/actions/nix
+      uses: $/.github/actions/nix
     - name: Test the provider bump PR script
       run: scripts/open-bump-pr_test.sh
     - name: Regenerate
@@ -147,7 +147,7 @@ jobs:
       with:
         fetch-depth: 0
     - name: Set up Nix
-      uses: ./.github/actions/nix
+      uses: $/.github/actions/nix
     - name: Run GoReleaser (snapshot)
       run: goreleaser release --snapshot --clean
     - name: Check release layout

@@ -1,0 +1,6 @@
+# actionlint doesn't know the `uses: $/…` form for this repository's own actions
+# (.github/actions/nix/action.yml says why the workflows use it).
+paths:
+  .github/workflows/*.yml:
+    ignore:
+    - 'specifying action "\$/\.github/actions/[^"]+" in invalid format because ref is missing'

@@ -34,7 +34,7 @@ jobs:
     - name: Checkout
       uses: actions/checkout@v7.0.1
     - name: Set up Nix
-      uses: ./.github/actions/nix
+      uses: $/.github/actions/nix
     - name: Bump the pins and regenerate the lists
       working-directory: schemas
       run: go run ./gen -bump -report "$RUNNER_TEMP/bump-report.md"
