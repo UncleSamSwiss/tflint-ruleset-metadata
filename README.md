@@ -228,13 +228,7 @@ To bump a provider by hand, change its version in [`schemas/gen/versions.txt`](s
 
 ### Releasing
 
-Push a tag `vX.Y.Z` (or `vX.Y.Z-rc.N` for a pre-release). The `release` workflow builds static binaries with GoReleaser, using the Go version from `go.mod` like CI, attests `checksums.txt` and the zips, and then publishes the release. To check the release layout locally:
-
-```sh
-goreleaser release --snapshot --clean && scripts/check-dist.sh
-```
-
-The full steps, including how to check that `tflint --init` installs and verifies a release, are in [docs/RELEASING.md](docs/RELEASING.md).
+Pushing a tag `vX.Y.Z` (or `vX.Y.Z-rc.N` for a pre-release) builds, attests and publishes a release. The steps, including how to check the release layout locally and that `tflint --init` installs and verifies a release, are in [docs/RELEASING.md](docs/RELEASING.md).
 
 `testdata/e2e/azurerm` is a fixture for running a local build with the real `tflint` binary (`TFLINT_PLUGIN_DIR=<dir with the binary> tflint --init && tflint`).
 
