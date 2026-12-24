@@ -87,6 +87,63 @@ func TestKubernetesListsContainTypesWithMetadataAndKubernetesManifest(t *testing
 	}
 }
 
+func TestAzapiTagsIsAzapiResourceOnly(t *testing.T) {
+	if got := schemas.Types(schemas.AzapiTags); len(got) != 1 || got[0] != "azapi_resource" {
+		t.Errorf("want only azapi_resource, got %v", got)
+	}
+}
+
+func TestAzapiARMTypesAreLowercaseTypesWithAnAPIVersion(t *testing.T) {
+	for _, name := range []string{schemas.AzapiARMTypes, schemas.AzapiARMNewest} {
+		for _, armType := range schemas.Types(name) {
+			typ, apiVersion, ok := strings.Cut(armType, "@")
+			if !ok || typ == "" || apiVersion == "" || strings.ToLower(armType) != armType {
+				t.Errorf("%s: %q is not a lowercase namespace/type@api-version", name, armType)
+			}
+		}
+	}
+}
+
+func TestAwsTagsContainsTypesWithATagsMapOnly(t *testing.T) {
+	got := set(schemas.Types(schemas.AwsTags))
+	for _, typ := range []string{"aws_s3_bucket", "aws_instance", "aws_vpc", "aws_iam_role", "aws_lambda_function"} {
+		if !got[typ] {
+			t.Errorf("%s has a tags map but is not a Supported Type", typ)
+		}
+	}
+	// aws_autoscaling_group has `tag {}` blocks, aws_devopsguru_resource_collection a
+	// `tags` block; the others carry no tags.
+	for _, typ := range []string{"aws_autoscaling_group", "aws_autoscaling_group_tag", "aws_devopsguru_resource_collection", "aws_iam_role_policy_attachment", "aws_s3_bucket_policy"} {
+		if got[typ] {
+			t.Errorf("%s has no tags map but is a Supported Type", typ)
+		}
+	}
+}
+
+func TestGoogleLabelsIsTheUnionOfGoogleAndGoogleBeta(t *testing.T) {
+	got := set(schemas.Types(schemas.GoogleLabels))
+	defaults := set(schemas.Types(schemas.GoogleLabelsDefaults))
+	// google_api_gateway_api is google-beta only.
+	for _, typ := range []string{"google_storage_bucket", "google_compute_instance", "google_api_gateway_api", "google_cloud_identity_group"} {
+		if !got[typ] {
+			t.Errorf("%s has a labels map but is not a Supported Type", typ)
+		}
+	}
+	// google_deployment_manager_deployment has a `labels` block.
+	for _, typ := range []string{"google_deployment_manager_deployment", "google_project_iam_member"} {
+		if got[typ] {
+			t.Errorf("%s has no labels map but is a Supported Type", typ)
+		}
+	}
+	if !defaults["google_storage_bucket"] || !defaults["google_api_gateway_api"] {
+		t.Error("types with effective_labels must receive Provider Defaults")
+	}
+	// No effective_labels.
+	if defaults["google_cloud_identity_group"] {
+		t.Error("google_cloud_identity_group must not receive Provider Defaults")
+	}
+}
+
 func TestAzurermTagsContainsTypesWithTags(t *testing.T) {
 	got := set(schemas.Types(schemas.AzurermTags))
 	for _, typ := range []string{
@@ -100,5 +157,37 @@ func TestAzurermTagsContainsTypesWithTags(t *testing.T) {
 		if !got[typ] {
 			t.Errorf("%s has tags but is not a Supported Type", typ)
 		}
+	}
+}
+
+func TestCompareAPIVersionsOrdersByDateThenStableAfterSuffixes(t *testing.T) {
+	// Oldest to newest.
+	ordered := []string{
+		"2023-12-31",
+		"2024-10-01-beta",
+		"2024-10-01-preview",
+		"2024-10-01",
+		"2024-10-02-preview",
+		"2024-10-02",
+	}
+	for i, a := range ordered {
+		for j, b := range ordered {
+			want := 0
+			if i < j {
+				want = -1
+			} else if i > j {
+				want = 1
+			}
+			if got := schemas.CompareAPIVersions(a, b); got != want {
+				t.Errorf("CompareAPIVersions(%q, %q) = %d, want %d", a, b, got, want)
+			}
+		}
+	}
+}
+
+func TestSetHoldsTheEntriesOfAList(t *testing.T) {
+	set := schemas.Set(schemas.AzapiTags)
+	if len(set) != 1 || !set["azapi_resource"] {
+		t.Fatalf("want {azapi_resource}, got %v", set)
 	}
 }

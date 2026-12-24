@@ -337,6 +337,26 @@ rule "metadata_azurerm_tags" {
 }`,
 			wantErr: `metadata_azurerm_tags: "exclude": "azurerm_resource_grup" is not a Supported Type of this rule`,
 		},
+		{
+			name: "exclude_arm_types is only an option of metadata_azapi_tags",
+			config: `
+rule "metadata_azurerm_tags" {
+  enabled           = true
+  required          = { project = "MyProject" }
+  exclude_arm_types = ["Microsoft.Resources/resourceGroups"]
+}`,
+			wantErr: `metadata_azurerm_tags: "exclude_arm_types": this rule has no ARM Types`,
+		},
+		{
+			name: "exclude_arm_types is rejected even when empty",
+			config: `
+rule "metadata_azurerm_tags" {
+  enabled           = true
+  required          = { project = "MyProject" }
+  exclude_arm_types = []
+}`,
+			wantErr: `metadata_azurerm_tags: "exclude_arm_types": this rule has no ARM Types`,
+		},
 	}
 
 	for _, tc := range cases {
