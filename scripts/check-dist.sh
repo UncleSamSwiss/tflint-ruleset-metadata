@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Checks that GoReleaser's dist/ has the layout `tflint --init` installs from:
 # one tflint-ruleset-metadata_<os>_<arch>.zip per target holding only the binary,
-# a checksums.txt that lists every zip, and static binaries built with go.mod's toolchain.
+# a checksums.txt that lists every zip, and static binaries built with the Go on PATH
+# (the dev shell's: run it inside nix develop, like GoReleaser).
 # Signatures are not checked here: the release is verified through a GitHub artifact
 # attestation of checksums.txt (docs/adr/0004-release-signing-with-artifact-attestations.md).
 # Usage: scripts/check-dist.sh [dist-dir]   (needs go, unzip, sha256sum; run from the repo root)
@@ -10,7 +11,7 @@ set -euo pipefail
 dist=${1:-dist}
 name=tflint-ruleset-metadata
 targets="darwin_amd64 darwin_arm64 linux_386 linux_amd64 linux_arm linux_arm64 windows_386 windows_amd64 windows_arm64"
-want_go=$(sed -n 's/^toolchain //p' go.mod)
+want_go=$(go env GOVERSION)
 # GoReleaser's .Version (tag without the leading "v"), read from dist/metadata.json if present.
 want_version=$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$dist/metadata.json" 2>/dev/null || true)
 failed=0

@@ -1,0 +1,42 @@
+name: Set up Nix
+description: >-
+  Installs Nix and restores the Nix store from the Actions cache, keyed by the flake
+  files, then builds the dev shell of flake.nix. The job's steps then run in it with
+  `defaults.run.shell: nix develop -c bash -eo pipefail {0}`.
+
+runs:
+  using: composite
+  # Workflows call this action as `uses: $/.github/actions/nix` (this repository at the
+  # workflow's commit), not `./`: only then does .github/workflows/actions.lock cover,
+  # and GitHub allow, the actions below. `gh actions-lock` locks them per workflow.
+  steps:
+  - name: Install Nix
+    uses: nixbuild/nix-quick-install-action@v36
+  - name: Restore and save the Nix store
+    uses: nix-community/cache-nix-action@v7.0.2
+    with:
+      primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+      # After a flake.lock bump, start from the previous store: only the changed
+      # packages are downloaded.
+      restore-prefixes-first-match: nix-${{ runner.os }}-
+      # A new cache is saved only on a primary-key miss, so after a flake.lock bump. The
+      # restored store then still holds the old packages: collect all garbage before
+      # saving, so the cache holds the current dev shell and flake inputs only (rooted
+      # by the next step) instead of growing with every bump.
+      gc-max-store-size-linux: '0'
+      # No purging of the older caches: it needs `actions: write` in every job, and
+      # GitHub evicts caches unused for 7 days anyway.
+  - name: Build the dev shell
+    # Its GC roots keep the dev shell, its bash and the flake inputs (nixpkgs' source, which
+    # evaluating the flake needs) from the garbage collection above. The roots live
+    # in RUNNER_TEMP, which lasts until the cache is saved at the end of the job.
+    shell: bash
+    run: |
+      roots=$RUNNER_TEMP/nix-gc-roots
+      mkdir -p "$roots"
+      nix develop --profile "$roots/dev-shell" --command true
+      # The bash that `nix develop` runs, from the flake's nixpkgs.
+      nix build --inputs-from . --out-link "$roots/bash-interactive" 'nixpkgs#bashInteractive^*'
+      nix flake archive --json | grep -o '/nix/store/[^"]*' | while read -r path; do
+        nix-store --add-root "$roots/${path##*/}" --realise "$path" > /dev/null
+      done

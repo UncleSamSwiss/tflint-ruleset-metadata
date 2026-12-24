@@ -272,21 +272,31 @@ An Unresolved entry is one that can be neither confirmed nor rejected without a 
 
 ## Development
 
-Go is pinned to 1.25 by the `toolchain` line in `go.mod`: `golang.org/x/net` before v0.58.0, which the SDK's gRPC dependency pulls in, doesn't build with newer Go.
+The only supported development setup is the Nix flake dev shell ([ADR-0006](docs/adr/0006-nix-flake-only-development-setup.md)). It needs [Nix](https://nixos.org/download/) with flakes enabled, and gives you Go, tflint, terraform and goreleaser at the versions locked in `flake.lock`, the same ones CI uses:
+
+```sh
+nix develop   # a shell with every tool on PATH
+```
+
+With [direnv](https://direnv.net/) (and [nix-direnv](https://github.com/nix-community/nix-direnv)), run `direnv allow` once and the shell loads whenever you `cd` into the repo. On Windows, use WSL. Start agents such as `claude` inside the shell so that they get the same tools.
+
+The shell sets `GOTOOLCHAIN=local`, so Go never downloads another toolchain, and `CGO_ENABLED=0`, as it has no C compiler. The `go` line in `go.mod` is only the minimum Go version; `flake.nix` decides the Go actually used. It stays on Go 1.26 (`go_1_26`) for now: `golang.org/x/net` before v0.65.0, which the SDK's gRPC dependency pulls in, doesn't build with Go 1.27 ([#26](https://github.com/UncleSamSwiss/tflint-ruleset-metadata/issues/26) tracks the move). Dependabot updates `flake.lock`; moving to the next NixOS release or Go version is an edit of `flake.nix`.
+
+Inside the shell:
 
 ```sh
 make test     # unit tests, plus end-to-end tests if tflint is on PATH
-make e2e      # end-to-end tests only (e2e/, harness in internal/e2etest); requires tflint
+make e2e      # end-to-end tests only (e2e/, harness in internal/e2etest)
 make build
 make install  # build and copy into ~/.tflint.d/plugins
-go generate ./schemas  # regenerate the Supported Types lists (needs terraform and network access)
+go generate ./schemas  # regenerate the Supported Types lists (uses terraform; needs network access)
 ```
 
-The `main` ruleset requires the `build` checks (`ubuntu-latest`, `windows-latest`, `release-snapshot`, `generated schemas`) before a PR can merge; admins can bypass it. Bot PRs merge on their own through GitHub's auto-merge: `.github/workflows/automerge.yml` turns it on for Dependabot PRs, and `scripts/open-bump-pr.sh` for the `bot/bump-providers` PR. PRs that change `.github/workflows/` (the github-actions updates) also need the `AUTOMERGE_TOKEN` secret (see [Secrets](#secrets)).
+The `main` ruleset requires the `build` checks (`tool versions`, `ubuntu-latest`, `windows-latest`, `release-snapshot`, `generated schemas`) before a PR can merge; admins can bypass it. Bot PRs merge on their own through GitHub's auto-merge: `.github/workflows/automerge.yml` turns it on for Dependabot PRs, and `scripts/open-bump-pr.sh` for the `bot/bump-providers` PR. PRs that change `.github/workflows/` (the github-actions updates) also need the `AUTOMERGE_TOKEN` secret (see [Secrets](#secrets)).
 
 ### Supported Type lists
 
-The lists in `schemas/` are generated from the provider versions pinned in `schemas/gen/versions.txt` (needs `terraform` on PATH):
+The lists in `schemas/` are generated from the provider versions pinned in `schemas/gen/versions.txt`, with the dev shell's terraform:
 
 ```sh
 go generate ./schemas                                  # regenerate for the pinned versions

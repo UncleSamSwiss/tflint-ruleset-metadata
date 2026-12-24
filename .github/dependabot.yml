@@ -9,6 +9,16 @@ updates:
     default-days: 5
 
 - package-ecosystem: "github-actions"
+  directories:
+  - "/" # .github/workflows
+  - "/.github/actions/*"
+  schedule:
+    interval: weekly
+  cooldown:
+    default-days: 5
+
+- package-ecosystem: nix
+  # Updates flake.lock only, within the nixpkgs branch named in flake.nix.
   directory: "/"
   schedule:
     interval: weekly

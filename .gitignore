@@ -1,3 +1,5 @@
 # don't track built binary
 /tflint-ruleset-metadata
 /dist/
+# direnv's cache of the dev shell (.envrc)
+/.direnv/
